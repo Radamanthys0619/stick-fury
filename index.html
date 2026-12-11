@@ -2,13 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stick Fury">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <meta name="theme-color" content="#07050f">
 <title>Stick Fury</title>
-<meta name="claude:search" content="Stick Fury is a browser stickman fighting game for two players on one keyboard, gamepads or a tablet, or one player against the computer. Eight fighters (viking, pirate, samurai, ninja, wizard, knight, cowboy, robot) punch, kick, grab weapons and use a light power, a heavy power on cooldowns and a cinematic finisher, with cartoon blood that can be switched off. Launching an enemy into a building makes it explode. Fights happen on a city street under a red moon, like classic Flash stickman and arcade versus games.">
+<meta name="claude:search" content="Stick Fury is a browser stickman fighting game for two players on one keyboard, gamepads or a tablet, against the computer, or online from two devices with a room code. Eight fighters (viking, pirate, samurai, ninja, wizard, knight, cowboy, robot) punch, kick, grab weapons and use light and heavy powers and a cinematic finisher. Launching an enemy into a building makes it explode. Fights happen on a city street under a red moon, like classic Flash stickman and arcade versus games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bangers&display=swap" rel="stylesheet">
@@ -21,10 +25,11 @@
    LAYOUT  one 16:9 canvas letterboxed to the window; touch pads in the bottom corners on tablets */
 :root{color-scheme:dark}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-html,body{height:100%;margin:0;background:#07050f;color:#fff;overflow:hidden;font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+html,body{height:100%;margin:0;background:#07050f;color:#fff;overflow:hidden;touch-action:manipulation;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 #wrap{position:fixed;inset:0}
 #game{display:block;width:100%;height:100%;touch-action:none;outline:none}
-#touch{position:absolute;inset:0;pointer-events:none}
+#touch{position:absolute;top:0;left:env(safe-area-inset-left,0);right:env(safe-area-inset-right,0);bottom:env(safe-area-inset-bottom,0);pointer-events:none;touch-action:none}
+.tb,#tpause{touch-action:none}
 #touch[hidden]{display:none}
 .cl{position:absolute;bottom:14px;width:180px;height:180px}
 .tb{position:absolute;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;border:2px solid rgba(255,255,255,.42);background:conic-gradient(rgba(0,0,0,.62) calc(var(--cd,0)*1turn),rgba(18,10,32,.34) 0);color:#fff;font:700 12px/1 system-ui,sans-serif;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -37,6 +42,20 @@ html,body{height:100%;margin:0;background:#07050f;color:#fff;overflow:hidden;fon
 @media (max-height:520px){.cl{transform:scale(.78);transform-origin:bottom center;bottom:6px}}
 #rotate{display:none;position:absolute;top:16px;left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:20px;background:rgba(15,9,28,.92);border:1px solid rgba(255,255,255,.2);font:600 15px/1.2 system-ui,sans-serif;color:#fff;pointer-events:none;white-space:nowrap}
 @media (orientation:portrait) and (pointer:coarse){#rotate{display:block}}
+#net{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:rgba(5,3,12,.35)}
+#net[hidden]{display:none}
+.nbox{width:min(460px,100%);background:rgba(15,9,28,.97);border:2px solid rgba(255,92,112,.55);border-radius:18px;padding:22px 22px 16px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.nbox h2{margin:0 0 8px;font:400 44px/1.05 Bangers,Impact,sans-serif;color:#ffd23f}
+#nmsg{margin:0 0 14px;color:rgba(255,255,255,.88);font-size:16px;line-height:1.4}
+#ncode{font:400 76px/1 Bangers,Impact,sans-serif;letter-spacing:.14em;color:#fff;margin:2px 0 14px}
+#nin{width:100%;font:400 46px/1.2 Bangers,Impact,sans-serif;letter-spacing:.22em;text-align:center;text-transform:uppercase;padding:6px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:#0b0716;color:#fff;margin:0 0 14px}
+#nin:focus{outline:none;border-color:#ffd23f}
+#nin{-webkit-user-select:text;user-select:text}
+.nrow{display:flex;gap:10px;flex-wrap:wrap}
+.nb{flex:1 1 140px;min-height:52px;border:0;border-radius:12px;background:#ff5a2e;color:#fff;font:400 27px/1 Bangers,Impact,sans-serif;cursor:pointer}
+.nb:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.nb.ghost{background:transparent;border:2px solid rgba(255,255,255,.3);margin-top:10px;width:100%}
+.nhint{margin:12px 0 0;font-size:13px;color:rgba(255,255,255,.6)}
 </style>
 </head>
 <body>
@@ -44,6 +63,17 @@ html,body{height:100%;margin:0;background:#07050f;color:#fff;overflow:hidden;fon
   <canvas id="game" tabindex="0" aria-label="Stick Fury fighting game"></canvas>
   <div id="touch" hidden></div>
   <div id="rotate">Turn your screen sideways for a bigger fight</div>
+  <div id="net" hidden>
+    <div class="nbox" role="dialog" aria-label="Play online">
+      <h2>PLAY ONLINE</h2>
+      <p id="nmsg"></p>
+      <div id="ncode"></div>
+      <input id="nin" maxlength="4" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="Game code" placeholder="CODE">
+      <div class="nrow"><button id="nA" class="nb" type="button"></button><button id="nB" class="nb" type="button"></button></div>
+      <button id="nX" class="nb ghost" type="button"></button>
+      <p class="nhint">Each player uses their own phone, tablet or computer.</p>
+    </div>
+  </div>
 </div>
 <script>
 {
@@ -230,6 +260,7 @@ const POWERS = {
     proj: { sprite: 'fist', vx: 15, r: 22, life: 90, hit: { dmg: 15, kb: 17, kby: -7, stun: 30, knock: true, blood: 1, heavy: true } }, ai: d => d > 100 },
 };
 const CAST_POSES = { throw: ['throwW', 'throwS'], aim: ['aimW', 'aim'], cast: ['castW', 'cast'], swing: ['swingW', 'swingS'], punch: ['jabW', 'jabS'], pointUp: ['castW', 'pointUp'] };
+for (const k in POWERS) POWERS[k].key = k;
 
 // ---------- 3. Sonido: todo se genera con WebAudio (sin archivos) ----------
 const Sfx = {
@@ -294,6 +325,11 @@ const Sfx = {
   confirm() { this.tone(440, 880, .15, 'square', .08); this.tone(880, 1320, .15, 'square', .06, .08); },
   ui(name)  { this.uiNow = true; this[name](); this.uiNow = false; },
 };
+// en línea: el anfitrión anota cada sonido para que también suene en el aparato del amigo
+for (const n of ['punch', 'heavy', 'slash', 'whoosh', 'block', 'clang', 'fire', 'thunder', 'boom', 'explode', 'thud', 'pickup', 'jump', 'land', 'vanish', 'charge', 'zap', 'deny', 'ko', 'bell', 'gong', 'shot', 'cannonS', 'laserS', 'swish', 'holy', 'finisher', 'rope']) {
+  const orig = Sfx[n];
+  Sfx[n] = function () { if (NET.recOn && !this.uiNow) NET.rec.push(['s', n]); orig.call(this); };
+}
 
 // ---------- 4. Controles: teclado, control (gamepad) y pantalla táctil ----------
 const keys = {}, tapped = {};
@@ -349,14 +385,18 @@ function gatherHuman(pi, both, menu) {
   for (const p of padsFor(pi, both)) { const pad = readPadObj(p, menu); for (const b in pad) if (pad[b]) st[b] = true; }
   return [st, tp];
 }
-function rumble(pi, strong, weak, ms) { // vibración del control
-  if (G.demo) return;
-  const F = G.f[pi]; if (!F || F.ai) return;
-  for (const p of padsFor(pi, G.mode === 'cpu')) {
+function vibrate(pads, strong, weak, ms) { // vibración del control
+  for (const p of pads) {
     const va = p.vibrationActuator;
     if (!va || !va.playEffect) continue;
     try { const r = va.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: clamp(strong, 0, 1), weakMagnitude: clamp(weak, 0, 1) }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* este control no vibra */ }
   }
+}
+function rumble(pi, strong, weak, ms) {
+  if (G.demo) return;
+  if (G.mode === 'online') { if (pi === NET.me) vibrate(PADS, strong, weak, ms); else if (NET.recOn) NET.rec.push(['r', strong, weak, ms]); return; }
+  const F = G.f[pi]; if (!F || F.ai) return;
+  vibrate(padsFor(pi, G.mode === 'cpu'), strong, weak, ms);
 }
 const rumbleAll = (st, wk, ms) => { rumble(0, st, wk, ms); rumble(1, st, wk, ms); };
 function clearTaps() { for (const k in tapped) delete tapped[k]; tTap[0] = {}; tTap[1] = {}; }
@@ -372,6 +412,17 @@ const G = {
   wl: CX - 520, wr: CX + 520, bld: [], padSwap: false, padCount: 0, toast: null, cine: null,
 };
 window.G = G; // para experimentar desde la consola
+/* NET: la conexión en línea. host = anfitrión (corre la pelea), me = qué jugador soy (0 o 1).
+   rec = lista de efectos y sonidos que el anfitrión le manda al invitado */
+const NET = { peer: null, conn: null, host: false, me: 0, active: false, rec: [], recOn: false, rin: { h: 0, p: 0 }, rinT: 0, last: 0, code: '', timer: 0,
+  send(m) { if (this.conn && this.conn.open) { try { this.conn.send(JSON.stringify(m, (k, v) => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v))); } catch (e) { /* mensaje perdido */ } } },
+  close() {
+    this.active = false; clearTimeout(this.timer);
+    const c = this.conn, p = this.peer; this.conn = this.peer = null;
+    try { if (c) c.close(); } catch (e) { /* ya cerrado */ }
+    try { if (p) p.destroy(); } catch (e) { /* ya cerrado */ }
+  },
+};
 const other = F => (G.f[0] === F ? G.f[1] : G.f[0]);
 const shake = n => { G.shakeA = Math.max(G.shakeA, n * (calm ? .25 : 1)); };
 const announce = (text, dur, color) => { G.ann = { text, t: 0, dur, color: color || '#ffffff' }; };
@@ -381,7 +432,7 @@ const toast = text => { G.toast = { text, t: 0 }; };
 const BLOOD = ['#d10f22', '#a80c1b', '#e5263a', '#8e0814'];
 const stainC = document.createElement('canvas'); stainC.width = WORLD_W; stainC.height = H;
 const sx = stainC.getContext('2d');
-const part = o => G.parts.push(o);
+const part = o => { G.parts.push(o); if (NET.recOn && !G.inParts) NET.rec.push(['p', o]); }; // en línea: el anfitrión anota cada partícula nueva
 function bloodBurst(x, y, dir, n, spd = 1) {
   for (let i = 0; i < n; i++) part({ k: 'blood', x, y, vx: dir * rand(.5, 7) * spd + rand(-1.6, 1.6), vy: rand(-7, 1.5) * spd, s: rand(1.6, 4.2), life: 220, c: pick(BLOOD), gy: rand(0, 20) });
 }
@@ -397,6 +448,7 @@ function smoke(x, y) { for (let i = 0; i < 26; i++) part({ k: 'smoke', x: x + ra
 function rocks(x, n) { for (let i = 0; i < n; i++) part({ k: 'rock', x: x + rand(-20, 20), y: GROUND - 4, vx: rand(-7, 7), vy: rand(-11, -4), s: rand(3, 7), life: 70 }); }
 function ring(x, y, c) { part({ k: 'ring', x, y, s: 10, life: 18, max: 18, c }); }
 function stainBlood(x, y, s) {
+  if (NET.recOn && !G.inParts) NET.rec.push(['sb', x, y, s]);
   sx.globalAlpha = rand(.55, .85); sx.fillStyle = pick(['#6e0610', '#8a0a16', '#5a040c']);
   sx.beginPath(); sx.ellipse(x, y, s * rand(1.4, 3), s * rand(.45, .8), 0, 0, 7); sx.fill(); sx.globalAlpha = 1;
 }
@@ -405,6 +457,7 @@ function wallSplat(side, y, s) { // la sangre que pega en la pared se queda pint
   b.splats.push([side < 0 ? b.x1 - rand(0, 5) : b.x0 + rand(0, 5), y, s, rand(8, 26)]);
 }
 function scorch(x, r) {
+  if (NET.recOn) NET.rec.push(['sc', x, r]);
   sx.save(); sx.translate(x, GROUND + 8); sx.scale(1, .22);
   const g = sx.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
   sx.fillStyle = g; sx.fillRect(-r, -r, r * 2, r * 2); sx.restore();
@@ -425,6 +478,7 @@ function hitFx(px, py, dir, dmg, m) {
 }
 
 function updateParts() {
+  G.inParts = true;
   for (const p of G.parts) {
     p.life--;
     switch (p.k) {
@@ -447,6 +501,7 @@ function updateParts() {
   }
   G.parts = G.parts.filter(p => p.life > 0);
   if (G.parts.length > 1500) G.parts.splice(0, G.parts.length - 1500);
+  G.inParts = false;
 }
 
 // ---------- 7. Ragdoll: al perder, el cuerpo cae como un muñeco de trapo ----------
@@ -773,7 +828,7 @@ class Fighter {
   fire(d) { // lanzar un proyectil desde la mano (o la cabeza) en la pose final del lanzamiento
     const cp = CAST_POSES[(this.cur && this.cur.pose) || 'cast'], J = calcJoints(P[cp[1]], this.x, this.y, this.f, this.sc, 0), from = d.head ? J.head : J.h1;
     for (const sp of d.spread || [0]) {
-      G.projs.push({ type: 'pw', d, owner: this, x: from[0] + this.f * 14, y: from[1], x0: from[0], y0: from[1], vx: this.f * d.vx, vy: (d.vy || 0) + sp, rot: 0, life: d.life || 100, hits: [], f: this.f });
+      G.projs.push({ type: 'pw', d, key: this.cur ? this.cur.key : '', owner: this, x: from[0] + this.f * 14, y: from[1], x0: from[0], y0: from[1], vx: this.f * d.vx, vy: (d.vy || 0) + sp, rot: 0, life: d.life || 100, hits: [], f: this.f });
     }
     const snd = { bullet: 'shot', cannon: 'cannonS', laser: 'laserS', fire: 'fire', blade: 'swish', lasso: 'rope', star: 'whoosh', axe: 'whoosh', fist: 'boom' }[d.sprite];
     if (snd) Sfx[snd]();
@@ -1329,12 +1384,14 @@ function newMatch(c1, c2, demo) {
   G.f = [new Fighter(0, c1, false), new Fighter(1, c2, c1 === c2)];
   if (demo) { G.f[0].ai = new AI(G.f[0], 1); G.f[1].ai = new AI(G.f[1], 1); }
   else if (G.mode === 'cpu') G.f[1].ai = new AI(G.f[1], G.diff);
+  else if (G.mode === 'online') { G.f[1].remote = true; NET.send({ t: 'start', chars: [c1, c2] }); } // el jugador 2 está en el otro aparato
   G.round = 1; G.parts = []; G.ann = null; G.overlay = null; clearStains();
   startRound();
 }
 function startRound() {
   const [a, b] = G.f;
   G.bld = makeBuildings(); updateWalls(); // edificios nuevos en cada ronda
+  if (G.mode === 'online' && NET.host && !G.demo) NET.send({ t: 'round', round: G.round, bld: G.bld.map(b => [b.side, b.x0, b.w, b.h, b.solid ? 1 : 0, BCOLS.indexOf(b.cols), b.seed]) });
   a.reset(CX - 260, 1); b.reset(CX + 260, -1);
   G.items = []; G.projs = []; G.fx = []; G.hitstop = 0; G.slow = 0; G.koWinner = G.koLoser = null; G.cine = null;
   const ws = WKEYS.slice().sort(() => Math.random() - .5), d = rand(70, 170); // dos armas, una a cada lado del centro
@@ -1363,7 +1420,8 @@ function timeUp() {
 function updateMatch() {
   const [a, b] = G.f;
   for (const F of G.f) {
-    const r = F.ai ? F.ai.think(other(F)) : gatherHuman(F.pi, G.mode === 'cpu', false);
+    let r = F.ai ? F.ai.think(other(F)) : F.remote ? netRemoteInput() : gatherHuman(F.pi, G.mode !== '2p', false);
+    if (G.mode === 'online' && G.overlay && !F.remote) r = [{}, {}]; // con un menú abierto no te mueves
     F.ctrl.set(r[0], r[1]);
     if (G.phase === 'fight') F.feed();
   }
@@ -1431,6 +1489,7 @@ function MENU() {
   return [
     { label: 'VS FRIEND', act: () => { G.mode = '2p'; goSelect(); } },
     { label: 'VS CPU', act: () => { G.mode = 'cpu'; goSelect(); } },
+    { label: 'ONLINE', act: () => netMenu() },
     { label: 'CPU LEVEL: ' + ['EASY', 'NORMAL', 'HARD'][G.diff], cyc: true, act: d => { G.diff = (G.diff + (d || 1) + 3) % 3; } },
     { label: 'BLOOD: ' + (G.blood ? 'ON' : 'OFF'), cyc: true, act: () => { G.blood = !G.blood; if (!G.blood) clearStains(); } },
     { label: 'SOUND: ' + (Sfx.muted ? 'OFF' : 'ON'), cyc: true, act: () => { Sfx.muted = !Sfx.muted; } },
@@ -1440,12 +1499,13 @@ function MENU() {
 }
 function ovItems() {
   const again = () => newMatch(G.chars[0], G.chars[1], false);
+  if (G.mode === 'online' && (G.overlay === 'leave' || G.overlay === 'result')) return netOvItems(again);
   if (G.overlay === 'pause') return [['RESUME', () => { G.overlay = null; }], ['RESTART MATCH', again], ['CHANGE FIGHTERS', goSelect], ['HOW TO PLAY', () => { G.prevOv = 'pause'; G.overlay = 'help'; }], ['MAIN MENU', goTitle]];
   if (G.overlay === 'result') return [['REMATCH', again], ['CHANGE FIGHTERS', goSelect], ['MAIN MENU', goTitle]];
   return [];
 }
 function goTitle() { G.scene = 'title'; G.overlay = null; G.menu = 0; newMatch(rchar(), rchar(), true); syncTouch(); }
-function goSelect() { G.scene = 'select'; G.overlay = null; G.ready = [false, false]; G.selT = 0; G.cpuRoll = 0; syncTouch(); }
+function goSelect() { netEl.hidden = true; G.scene = 'select'; G.overlay = null; G.ready = [false, false]; G.selT = 0; G.cpuRoll = 0; syncTouch(); }
 function startFight() { G.scene = 'fight'; newMatch(G.sel[0], G.sel[1], false); syncTouch(); }
 
 function titleStep() {
@@ -1457,6 +1517,7 @@ function titleStep() {
 }
 function selectStep() {
   CARDS.forEach((c, i) => { const pf = PF[i]; pf.x = c.x + c.w / 2; pf.y = c.y + 156; pf.f = 1; pf.state = G.ready.some((r, pi) => r && G.sel[pi] === i) ? 'win' : 'idle'; pf.updatePose(); pf.scarfStep(); });
+  if (G.mode === 'online') { netSelectStep(); return; }
   const solo = G.mode === 'cpu';
   for (const pi of [0, 1]) {
     if (pi === 1 && solo) continue;
@@ -1484,7 +1545,7 @@ function overlayStep() {
   if (m.up) { G.ovIdx = (G.ovIdx + items.length - 1) % items.length; Sfx.ui('select'); }
   if (m.down) { G.ovIdx = (G.ovIdx + 1) % items.length; Sfx.ui('select'); }
   if (m.ok) { items[G.ovIdx][1](); Sfx.ui('confirm'); }
-  else if (G.overlay === 'pause' && (m.pause || m.back)) G.overlay = null;
+  else if ((G.overlay === 'pause' || G.overlay === 'leave') && (m.pause || m.back)) G.overlay = null;
 }
 function step() {
   G.time++;
@@ -1498,6 +1559,8 @@ function step() {
   readMenus();
   if (G.scene === 'title') { updateMatch(); if (G.overlay) overlayStep(); else titleStep(); }
   else if (G.scene === 'select') selectStep();
+  else if (G.scene === 'online') { updateMatch(); if (tapped.Escape) netBack(); }
+  else if (G.scene === 'fight' && G.mode === 'online') netFightStep();
   else if (G.scene === 'fight') {
     if (G.overlay === 'pause' || G.overlay === 'help') overlayStep();
     else {
@@ -2002,8 +2065,8 @@ function drawWorld() {
   drawParts();
   drawFxFront();
   for (const it of G.items) if (it.y > GROUND - 60) for (const F of G.f) { // "aprieta G para agarrar"
-    if (!F.ai && !G.demo && !F.weapon && F.onGround && ['idle', 'walk', 'block'].includes(F.state) && Math.abs(F.x - it.x) < 62) {
-      keyHint(it.x, it.y - 30, isTouch ? 'GRAB' : G.mode === 'cpu' ? 'G' : F.pi ? 'L' : 'G', F.color); break;
+    if (!F.ai && !G.demo && !F.weapon && F.onGround && ['idle', 'walk', 'block'].includes(F.state) && Math.abs(F.x - it.x) < 62 && (G.mode !== 'online' || F.pi === NET.me)) {
+      keyHint(it.x, it.y - 30, isTouch ? 'GRAB' : G.mode !== '2p' ? 'G' : F.pi ? 'L' : 'G', F.color); break;
     }
   }
   for (const F of G.f) if (F.callT > 0 && F.state !== 'dead') { // nombre del poder sobre la cabeza
@@ -2055,7 +2118,7 @@ function drawHUD() {
     ctx.textAlign = side ? 'right' : 'left';
     const nx = side ? x + w : x;
     outlined(F.c.name, nx, y + h + 64, 32, '#ffffff', 6);
-    const nw = ctx.measureText(F.c.name).width, tag = F.ai ? 'CPU' : 'P' + (side + 1);
+    const nw = ctx.measureText(F.c.name).width, tag = G.mode === 'online' ? (side === NET.me ? 'YOU' : 'FRIEND') : F.ai ? 'CPU' : 'P' + (side + 1);
     ctx.font = '700 13px ' + SANS; const tw = ctx.measureText(tag).width + 12, tx = side ? nx - nw - 10 - tw : nx + nw + 10;
     ctx.fillStyle = side ? '#4da6ff' : '#ff4d5e'; rrect(tx, y + h + 44, tw, 20, 5); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(tag, tx + 6, y + h + 59);
@@ -2073,14 +2136,14 @@ function drawHUD() {
     ctx.fillStyle = F.wins > i ? F.color : 'rgba(255,255,255,.18)'; dot(px, 94, 6.5);
   } });
   if (G.round === 1 && !isTouch && (G.phase === 'intro' || (G.phase === 'fight' && G.pt < 480))) { // ayuda de controles al empezar
-    const rows = G.mode === 'cpu' ? [0] : [0, 1], hh = rows.length * 26 + 12;
+    const solo = G.mode !== '2p', rows = solo ? [G.mode === 'online' ? NET.me : 0] : [0, 1], hh = rows.length * 26 + 12;
     ctx.fillStyle = 'rgba(8,5,16,.8)'; ctx.fillRect(0, H - hh, W, hh);
     rows.forEach((pi, r) => {
-      const yy = H - hh + 19 + r * 26, label = G.mode === 'cpu' ? '' : 'P' + (pi + 1);
-      if (padsFor(pi, G.mode === 'cpu').length) padHint(24, yy, 'left', label);
+      const yy = H - hh + 19 + r * 26, label = solo ? '' : 'P' + (pi + 1);
+      if ((solo ? PADS : padsFor(pi, false)).length) padHint(24, yy, 'left', label);
       else {
         ctx.font = '600 15px ' + SANS; ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        ctx.fillText(G.mode === 'cpu' ? KEYHELP[2] : label + '  ' + KEYHELP[pi], 24, yy + 1); ctx.textBaseline = 'alphabetic';
+        ctx.fillText(solo ? (G.mode === 'online' ? KEYHELP[2].replace('Esc pause', 'Esc menu') : KEYHELP[2]) : label + '  ' + KEYHELP[pi], 24, yy + 1); ctx.textBaseline = 'alphabetic';
       }
     });
   }
@@ -2152,14 +2215,14 @@ function drawTitle() {
   ctx.fillStyle = lg; ctx.fillText('STICK', 0, 0); ctx.fillText('FURY', 26, 112);
   ctx.restore();
   MENU().forEach((it, i) => {
-    const y = 340 + i * 46, sel = i === G.menu;
-    if (sel) { ctx.fillStyle = 'rgba(255,90,46,.92)'; para(86, y - 33, 384, 42, 16); }
-    ctx.textAlign = 'left'; ctx.font = (sel ? 36 : 32) + 'px ' + FONT; ctx.fillStyle = sel ? '#ffffff' : 'rgba(255,255,255,.72)';
+    const y = 330 + i * 42, sel = i === G.menu;
+    if (sel) { ctx.fillStyle = 'rgba(255,90,46,.92)'; para(86, y - 31, 384, 39, 16); }
+    ctx.textAlign = 'left'; ctx.font = (sel ? 34 : 30) + 'px ' + FONT; ctx.fillStyle = sel ? '#ffffff' : 'rgba(255,255,255,.72)';
     ctx.fillText(it.label, 104, y);
-    G.hits.push({ x: 80, y: y - 35, w: 394, h: 44, fn: () => { G.menu = i; it.act(1); Sfx.ui('confirm'); } });
+    G.hits.push({ x: 80, y: y - 32, w: 394, h: 40, fn: () => { G.menu = i; it.act(1); Sfx.ui('confirm'); } });
   });
   ctx.font = '600 15px ' + SANS; ctx.fillStyle = 'rgba(255,255,255,.6)';
-  ctx.fillText(isTouch ? 'Tap an option to choose' : 'W S or ↑ ↓ to choose · Enter to select · M mutes', 88, H - 48);
+  ctx.fillText(isTouch ? (fsTip ? 'Full screen on iPhone: tap Share, then Add to Home Screen' : 'Tap an option to choose') : 'W S or ↑ ↓ to choose · Enter to select · M mutes', 88, H - 48);
   ctx.fillStyle = padBlocked ? '#ff8a95' : PADS.length ? '#8fe39a' : 'rgba(255,255,255,.6)';
   ctx.fillText(padBlocked ? 'This window blocks game controllers. Try the game in Chrome.' : PADS.length ? PADS.length + (PADS.length > 1 ? ' controllers' : ' controller') + ' connected · A selects, B goes back' : 'Xbox controller: press any button on it to connect', 88, H - 24);
 }
@@ -2179,28 +2242,28 @@ function drawSelect() {
     ctx.save(); ctx.translate(fx, fy); ctx.scale(1.02, 1.02); ctx.translate(-fx, -fy); drawFighter(PF[i]); ctx.restore();
     ctx.textAlign = 'center'; outlined(ch.name, fx, c.y + 200, 27, ch.color, 6);
     G.hits.push({ x: c.x, y: c.y, w: c.w, h: c.h, fn: () => {
-      const pi = !G.ready[0] ? 0 : G.mode === '2p' && !G.ready[1] ? 1 : -1;
-      if (pi >= 0) { G.sel[pi] = i; G.ready[pi] = true; Sfx.ui('confirm'); }
+      const pi = G.mode === 'online' ? (G.ready[NET.me] ? -1 : NET.me) : !G.ready[0] ? 0 : G.mode === '2p' && !G.ready[1] ? 1 : -1;
+      if (pi >= 0) { G.sel[pi] = i; G.ready[pi] = true; Sfx.ui('confirm'); if (G.mode === 'online') netSendSel(); }
     } });
   });
   [0, 1].forEach(pi => { // marcos de los jugadores
     const c = CARDS[G.sel[pi]], col = pi ? '#4da6ff' : '#ff4d5e', both = G.sel[0] === G.sel[1], ins = both && pi ? 6 : 0;
     ctx.strokeStyle = col; ctx.lineWidth = 4; rrect(c.x - 4 + ins, c.y - 4 + ins, c.w + 8 - ins * 2, c.h + 8 - ins * 2, 14); ctx.stroke();
-    const label = pi && G.mode === 'cpu' ? 'CPU' : 'P' + (pi + 1);
+    const label = G.mode === 'online' ? (pi === NET.me ? 'YOU' : 'FRIEND') : pi && G.mode === 'cpu' ? 'CPU' : 'P' + (pi + 1);
     ctx.font = '800 14px ' + SANS; const tw = ctx.measureText(label).width + 16, tx = both ? c.x + (pi ? c.w - tw : 0) : c.x + c.w / 2 - tw / 2;
     ctx.fillStyle = col; rrect(tx, c.y - 30, tw, 24, 6); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(label, tx + 8, c.y - 13);
   });
   [0, 1].forEach(drawDetail);
   ctx.font = '600 15px ' + SANS; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.textAlign = 'center';
-  ctx.fillText(isTouch ? (G.mode === '2p' ? 'Tap a fighter for P1, then one for P2' : 'Tap a fighter') : G.mode === '2p' ? 'P1: A D + F to pick   ·   P2: ← → + K to pick   ·   Esc back' : 'A D or ← → + F or Enter to pick   ·   Esc back', W / 2, H - 66);
+  ctx.fillText(isTouch ? (G.mode === '2p' ? 'Tap a fighter for P1, then one for P2' : 'Tap a fighter') : G.mode === '2p' ? 'P1: A D + F to pick   ·   P2: ← → + K to pick   ·   Esc back' : (G.mode === 'online' ? 'A D or ← → + F or Enter to pick   ·   Esc leave' : 'A D or ← → + F or Enter to pick   ·   Esc back'), W / 2, H - 66);
   ctx.textAlign = 'left'; ctx.font = '26px ' + FONT; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText('‹ BACK', 30, 52);
-  G.hits.push({ x: 20, y: 22, w: 110, h: 44, fn: goTitle });
+  G.hits.push({ x: 20, y: 22, w: 110, h: 44, fn: () => (G.mode === 'online' ? netLeave() : goTitle()) });
 }
 function drawDetail(pi) { // panel con los poderes del luchador elegido
   const ch = CHARS[G.sel[pi]], px = pi ? 650 : 60, py = 336, pw = 570, ph = 278, col = pi ? '#4da6ff' : '#ff4d5e';
   ctx.fillStyle = 'rgba(15,9,28,.93)'; rrect(px, py, pw, ph, 14); ctx.fill(); ctx.strokeStyle = rgba(col, .55); ctx.lineWidth = 2; ctx.stroke();
   ctx.textAlign = 'left'; outlined(ch.name, px + 24, py + 50, 44, ch.color, 7);
-  const nw = ctx.measureText(ch.name).width, tag = (pi && G.mode === 'cpu' ? 'CPU' : 'P' + (pi + 1)) + (G.ready[pi] ? ' READY' : '');
+  const nw = ctx.measureText(ch.name).width, tag = (G.mode === 'online' ? (pi === NET.me ? 'YOU' : 'FRIEND') : pi && G.mode === 'cpu' ? 'CPU' : 'P' + (pi + 1)) + (G.ready[pi] ? ' READY' : '');
   ctx.font = '800 14px ' + SANS; const tw = ctx.measureText(tag).width + 16;
   ctx.fillStyle = col; rrect(px + 36 + nw, py + 24, tw, 24, 6); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(tag, px + 44 + nw, py + 41);
   [['Health', ch.hp / 120], ['Speed', ch.spd / 5.2]].forEach(([lab, v], k) => {
@@ -2263,7 +2326,8 @@ function drawOverlay() {
     outlined(w.c.name + ' WINS!', W / 2, 250, 110, w.color, 14);
     ctx.font = '700 22px ' + SANS; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText(G.f[0].c.name + '  ' + G.f[0].wins + ' – ' + G.f[1].wins + '  ' + G.f[1].c.name, W / 2, 302);
     ctx.font = '600 16px ' + SANS; ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillText('Buildings smashed: ' + G.f[0].c.name + ' ' + G.f[0].smashed + ' · ' + G.f[1].c.name + ' ' + G.f[1].smashed, W / 2, 334);
-  } else outlined('PAUSED', W / 2, 200, 96, '#ffffff', 12);
+    if (G.mode === 'online' && !NET.host) { ctx.font = '600 16px ' + SANS; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText('Your friend (the host) picks what happens next', W / 2, 456); }
+  } else outlined(G.overlay === 'leave' ? 'LEAVE MATCH?' : 'PAUSED', W / 2, 200, G.overlay === 'leave' ? 80 : 96, '#ffffff', 12);
   ovItems().forEach(([label, fn], i) => {
     const y = (G.overlay === 'result' ? 390 : 330) + i * 56, sel = i === G.ovIdx;
     if (sel) { ctx.fillStyle = 'rgba(255,90,46,.92)'; para(W / 2 - 180, y - 36, 360, 46, 16); }
@@ -2279,12 +2343,279 @@ function render() {
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
   ctx.textBaseline = 'alphabetic'; G.hits = [];
   if (G.scene === 'select') drawSelect();
-  else { drawWorld(); if (G.scene === 'fight') { drawHUD(); drawCine(); drawAnnounce(); } else drawTitle(); }
+  else { drawWorld(); if (G.scene === 'fight') { drawHUD(); drawCine(); drawAnnounce(); } else if (G.scene === 'title') drawTitle(); else { ctx.fillStyle = 'rgba(7,5,15,.55)'; ctx.fillRect(0, 0, W, H); } }
   if (G.overlay) drawOverlay();
   drawToast();
   ctx.restore();
   syncTouchCd();
 }
+
+// ---------- 13b. JUEGO EN LÍNEA: cada jugador en su propio aparato ----------
+/* Cómo funciona:
+   - El ANFITRIÓN crea una sala con un código de 4 letras y corre la pelea de verdad.
+   - El INVITADO escribe el código, le manda sus botones al anfitrión
+     y dibuja la "foto" del juego que el anfitrión le manda 60 veces por segundo.
+   - Los dos aparatos se conectan directo (WebRTC) con la librería PeerJS;
+     su servidor gratis solo sirve para encontrarse con el código. */
+const NET_VER = 'sf-online-1';                 // los dos deben tener la misma versión
+const CODECH = 'ABCDEFGHJKLNPQRSTUVWXYZ23456789'; // sin letras que se confunden (I, O, M, 0, 1)
+const NBITS = ['left', 'right', 'up', 'down', 'atk', 'thr', 'pl', 'ph', 'fin'];
+const netEl = document.getElementById('net'), nmsg = document.getElementById('nmsg'), ncode = document.getElementById('ncode');
+const nin = document.getElementById('nin'), nA = document.getElementById('nA'), nB = document.getElementById('nB'), nX = document.getElementById('nX');
+let netState = 'menu';
+const toBits = o => NBITS.reduce((a, b, i) => a | (o[b] ? 1 << i : 0), 0);
+const fromBits = n => { const o = {}; NBITS.forEach((b, i) => { if (n & (1 << i)) o[b] = true; }); return o; };
+function netRemoteInput() { // si el invitado deja de mandar botones (app en segundo plano), su luchador se queda quieto
+  if (performance.now() - NET.rinT > 400) NET.rin.h = 0;
+  const r = [fromBits(NET.rin.h), fromBits(NET.rin.p)]; NET.rin.p = 0; return r;
+}
+function netSendSel() { NET.send({ t: 'sel', sel: G.sel[NET.me], ready: G.ready[NET.me] }); }
+
+function netUI(state, msg) { // la ventanita de ONLINE
+  netState = state; netEl.hidden = false;
+  const T = {
+    menu: ['Fight a friend on another phone, tablet or computer, in the same house or far away.', 'HOST GAME', 'JOIN GAME', 'BACK'],
+    hosting: ['Tell your friend to choose ONLINE, then JOIN GAME, and type this code:', '', '', 'CANCEL'],
+    join: ["Type the code shown on your friend's screen:", 'JOIN', '', 'BACK'],
+    connecting: ['Connecting to your friend…', '', '', 'CANCEL'],
+    error: ['', '', '', 'BACK'],
+  }[state];
+  nmsg.textContent = msg || T[0];
+  nA.textContent = T[1]; nB.textContent = T[2]; nX.textContent = T[3];
+  nA.style.display = T[1] ? '' : 'none'; nB.style.display = T[2] ? '' : 'none';
+  ncode.style.display = state === 'hosting' ? '' : 'none'; nin.style.display = state === 'join' ? '' : 'none';
+  if (state === 'join') { nin.value = ''; setTimeout(() => { try { nin.focus(); } catch (e) { /* sin foco */ } }, 60); }
+}
+function netMenu() { G.scene = 'online'; G.overlay = null; syncTouch(); netUI('menu'); }
+function netBack() { // botón BACK / CANCEL
+  if (netState === 'menu') { netEl.hidden = true; G.scene = 'title'; return; }
+  NET.close(); netUI('menu');
+}
+function netFail(text, hint = true) {
+  NET.close();
+  netUI('error', text + (hint ? ' If you are playing inside the Claude app, open radamanthys0619.github.io/stick-fury instead.' : ''));
+}
+const netErr = err => ({ network: "Couldn't reach the online server.", 'server-error': "Couldn't reach the online server.", 'socket-error': "Couldn't reach the online server.", 'browser-incompatible': "This browser can't play online." }[err && err.type] || 'Something went wrong with the connection.');
+function loadPeer(cb) { // la librería PeerJS se carga solo cuando alguien elige ONLINE
+  if (window.Peer) { cb(true); return; }
+  const urls = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js'];
+  let i = 0;
+  const next = () => {
+    if (i >= urls.length) { cb(false); return; }
+    const sc = document.createElement('script'); sc.src = urls[i++];
+    sc.onload = () => (window.Peer ? cb(true) : next()); sc.onerror = next;
+    document.head.appendChild(sc);
+  };
+  next();
+}
+function peerOpts() { // ?peer=localhost:9000 sirve para probar con un servidor propio
+  const q = new URLSearchParams(location.search).get('peer');
+  if (!q) return { debug: 0 };
+  const [host, port] = q.split(':');
+  return { host, port: +port || 9000, path: '/', secure: false, debug: 0, config: { iceServers: [] } };
+}
+function netHost() {
+  netUI('hosting'); ncode.textContent = '· · · ·';
+  loadPeer(ok => {
+    if (!ok) { netFail("Couldn't load the online part of the game. Check the internet connection."); return; }
+    const attempt = () => {
+      const code = Array.from({ length: 4 }, () => CODECH[Math.floor(Math.random() * CODECH.length)]).join('');
+      let peer;
+      try { peer = new Peer('stickfury-' + code, peerOpts()); } catch (e) { netFail("This browser can't play online."); return; }
+      NET.peer = peer; NET.host = true; NET.me = 0;
+      peer.on('open', () => { if (NET.peer === peer) { NET.code = code; ncode.textContent = code; } });
+      peer.on('connection', conn => { if (NET.peer !== peer || NET.conn) { try { conn.close(); } catch (e) { /* sala llena */ } return; } netWire(conn); });
+      peer.on('error', err => {
+        if (NET.peer !== peer) return;
+        if (err.type === 'unavailable-id') { try { peer.destroy(); } catch (e) { /* nada */ } attempt(); } // código ocupado: probar otro
+        else if (!NET.active) netFail(netErr(err));
+      });
+    };
+    attempt();
+  });
+}
+function netJoin() {
+  const code = nin.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 4) { nmsg.textContent = 'The code has 4 letters or numbers.'; return; }
+  netUI('connecting');
+  loadPeer(ok => {
+    if (!ok) { netFail("Couldn't load the online part of the game. Check the internet connection."); return; }
+    let peer;
+    try { peer = new Peer(undefined, peerOpts()); } catch (e) { netFail("This browser can't play online."); return; }
+    NET.peer = peer; NET.host = false; NET.me = 1;
+    peer.on('open', () => { if (NET.peer === peer) netWire(peer.connect('stickfury-' + code, { reliable: true, serialization: 'raw' })); });
+    peer.on('error', err => {
+      if (NET.peer !== peer || NET.active) return;
+      if (err.type === 'peer-unavailable') netFail('No game with that code. Check the code and try again.', false);
+      else netFail(netErr(err));
+    });
+    clearTimeout(NET.timer);
+    NET.timer = setTimeout(() => { if (NET.peer === peer && !NET.active) netFail('Could not connect to your friend.'); }, 20000);
+  });
+}
+function netWire(conn) {
+  NET.conn = conn;
+  conn.on('open', () => { if (NET.conn === conn) NET.send({ t: 'hello', v: NET_VER }); });
+  conn.on('data', d => { if (NET.conn !== conn) return; NET.last = performance.now(); let m; try { m = typeof d === 'string' ? JSON.parse(d) : d; } catch (e) { return; } if (m) netMsg(m); });
+  conn.on('close', () => { if (NET.conn === conn) netLost(false); });
+  conn.on('error', () => { if (NET.conn === conn) netLost(false); });
+}
+function netMsg(m) { // llegó un mensaje del otro aparato
+  switch (m.t) {
+    case 'hello':
+      if (m.v !== NET_VER) { netFail('You and your friend have different versions of the game. Both of you: reload the page.', false); return; }
+      if (NET.active) return;
+      NET.active = true; NET.last = performance.now(); clearTimeout(NET.timer);
+      G.mode = 'online'; G.sel = [0, 1]; goSelect(); netSendSel(); toast('Connected! Pick your fighter.');
+      break;
+    case 'sel': { const o = 1 - NET.me; G.sel[o] = clamp(m.sel | 0, 0, CHARS.length - 1); G.ready[o] = !!m.ready; break; }
+    case 'in': if (NET.host) { NET.rin.h = m.h | 0; NET.rin.p |= m.p | 0; NET.rinT = performance.now(); } break;
+    case 'start': if (!NET.host) guestStart(m.chars); break;
+    case 'round': if (!NET.host && G.f.length) guestRound(m); break;
+    case 's': if (!NET.host && G.scene === 'fight' && G.f.length && G.bld.length) applySnap(m.s, m.e || []); break;
+    case 'go': if (!NET.host && m.to === 'select') { goSelect(); netSendSel(); } break;
+    case 'bye': netLost(true); break;
+  }
+}
+function netLost(bye) {
+  if (!NET.active) { if (G.scene === 'online' && (netState === 'connecting' || netState === 'hosting')) netFail('The connection was lost.'); else NET.close(); return; }
+  NET.close(); G.mode = '2p'; goTitle(); toast(bye ? 'Your friend left the game' : 'Connection lost');
+}
+function netLeave() {
+  NET.send({ t: 'bye' });
+  const c = NET.conn, p = NET.peer; NET.active = false; NET.conn = NET.peer = null;
+  setTimeout(() => { try { if (c) c.close(); } catch (e) { /* nada */ } try { if (p) p.destroy(); } catch (e) { /* nada */ } }, 300);
+  G.mode = '2p'; goTitle(); toast('You left the match');
+}
+function netOvItems(again) {
+  if (G.overlay === 'leave') return [['KEEP PLAYING', () => { G.overlay = null; }], ['LEAVE MATCH', netLeave]];
+  return NET.host ? [['REMATCH', again], ['CHANGE FIGHTERS', () => { goSelect(); NET.send({ t: 'go', to: 'select' }); netSendSel(); }], ['LEAVE', netLeave]] : [['LEAVE', netLeave]];
+}
+function netSelectStep() { // cada uno elige su luchador en su aparato
+  const me = NET.me, h = G.mIn, before = G.sel[me] + ':' + G.ready[me];
+  if (!G.ready[me]) {
+    if (h.left) { G.sel[me] = (G.sel[me] + CHARS.length - 1) % CHARS.length; Sfx.ui('select'); }
+    if (h.right) { G.sel[me] = (G.sel[me] + 1) % CHARS.length; Sfx.ui('select'); }
+    if (h.ok) { G.ready[me] = true; Sfx.ui('confirm'); }
+    else if (h.pause) { netLeave(); return; }
+  } else if (h.back) G.ready[me] = false;
+  if (before !== G.sel[me] + ':' + G.ready[me]) netSendSel();
+  if (NET.host && G.ready[0] && G.ready[1]) { if (++G.selT > 40) startFight(); } else G.selT = 0;
+}
+function netFightStep() {
+  if (NET.host) { NET.rec = []; NET.recOn = true; updateMatch(); NET.recOn = false; NET.send({ t: 's', s: snap(), e: NET.rec }); }
+  else guestStep();
+  if (G.overlay) overlayStep();
+  else if (G.mIn.pause) { G.overlay = 'leave'; G.ovIdx = 0; Sfx.ui('select'); }
+}
+// --- la "foto" del juego que manda el anfitrión ---
+const fxOut = e => { const o = {}; for (const k in e) { if (k === 'pts') continue; const v = e[k]; o[k] = v instanceof Fighter ? { pi: v.pi } : v; } return o; };
+const fxIn = o => { for (const k in o) { const v = o[k]; if (v && typeof v === 'object' && !Array.isArray(v) && 'pi' in v) o[k] = G.f[v.pi]; } return o; };
+function snap() {
+  return {
+    f: G.f.map(F => ({ x: F.x, y: F.y, f: F.f, st: F.state, t: F.st, p: PK.map(k => F.pose[k]), hp: F.hp, ht: F.hpTrail, e: F.energy, cd: F.cd, cf: F.cdFlash, w: F.weapon, wb: F.wBlood,
+      r: F.rot, fl: F.flash, iv: F.inv, sh: F.shock, cb: F.combo, ct: F.comboT, ca: F.call, cl: F.callT, tr: F.trail, wn: F.wins, sm: F.smashed, og: F.onGround,
+      rg: F.rag ? RAG_KEYS.map(k => [F.rag.p[k].x, F.rag.p[k].y]) : null })),
+    ph: G.phase, pt: G.pt, rd: G.round, tm: G.timer, an: G.ann, sa: G.shakeA, fa: G.flashA, sl: G.slow > 0 ? 1 : 0,
+    kw: G.koWinner ? G.koWinner.pi : -1, kl: G.koLoser ? G.koLoser.pi : -1, ci: G.cine ? [G.cine.F.pi, G.cine.t, G.cine.dur] : null,
+    it: G.items.map(i => [i.w, i.x, i.y, i.blood]),
+    pr: G.projs.map(p => (p.type === 'pw' ? [1, p.key, p.x, p.y, p.vx, p.rot, p.f, p.x0, p.y0, p.life, p.owner.pi] : [0, p.w, p.x, p.y, p.rot, p.f, p.blood])),
+    fx: G.fx.map(fxOut), bl: G.bld.map(b => [b.state, b.t]),
+  };
+}
+function applySnap(s, ev) { // el invitado copia la foto y repite los efectos
+  s.f.forEach((d, i) => {
+    const F = G.f[i]; if (!F) return;
+    Object.assign(F, { x: d.x, y: d.y, f: d.f, state: d.st, st: d.t, hp: d.hp, hpTrail: d.ht, energy: d.e, cd: d.cd, cdFlash: d.cf, weapon: d.w, wBlood: d.wb, rot: d.r, flash: d.fl, inv: d.iv, shock: d.sh,
+      combo: d.cb, comboT: d.ct, call: d.ca, callT: d.cl, trail: d.tr || [], wins: d.wn, smashed: d.sm, onGround: d.og });
+    PK.forEach((k, j) => { F.pose[k] = d.p[j]; });
+    if (d.rg) {
+      if (!F.rag) F.rag = { p: {}, hr: BODY.head * F.sc, t: 0 };
+      RAG_KEYS.forEach((k, j) => { F.rag.p[k] = { x: d.rg[j][0], y: d.rg[j][1], px: d.rg[j][0], py: d.rg[j][1] }; });
+    } else F.rag = null;
+  });
+  Object.assign(G, { phase: s.ph, pt: s.pt, round: s.rd, timer: s.tm, ann: s.an, shakeA: s.sa, flashA: s.fa, slow: s.sl ? 2 : 0 });
+  G.koWinner = s.kw >= 0 ? G.f[s.kw] : null; G.koLoser = s.kl >= 0 ? G.f[s.kl] : null;
+  G.cine = s.ci ? { F: G.f[s.ci[0]], t: s.ci[1], dur: s.ci[2] } : null;
+  G.items = s.it.map(([w, x, y, blood]) => ({ w, x, y, vy: 0, blood }));
+  G.projs = s.pr.map(a => (a[0] ? { type: 'pw', key: a[1], d: (POWERS[a[1]] || POWERS.fireball).proj, x: a[2], y: a[3], vx: a[4], rot: a[5], f: a[6], x0: a[7], y0: a[8], life: a[9], owner: G.f[a[10]] }
+    : { type: 'weapon', w: a[1], x: a[2], y: a[3], rot: a[4], f: a[5], blood: a[6] }));
+  G.fx = s.fx.map(fxIn);
+  s.bl.forEach(([st, t], i) => { const b = G.bld[i]; if (!b) return; if (b.state === 'ok' && st !== 'ok' && !b.rubble) b.rubble = makeRubble(b); b.state = st; b.t = t; });
+  updateWalls();
+  for (const e of ev) {
+    if (e[0] === 'p') G.parts.push(e[1]);
+    else if (e[0] === 'sb') stainBlood(e[1], e[2], e[3]);
+    else if (e[0] === 'sc') scorch(e[1], e[2]);
+    else if (e[0] === 's' && typeof Sfx[e[1]] === 'function') Sfx[e[1]]();
+    else if (e[0] === 'r') vibrate(PADS, e[1], e[2], e[3]);
+  }
+}
+function guestStart(chars) {
+  const [c1, c2] = chars.map(c => clamp(c | 0, 0, CHARS.length - 1));
+  G.scene = 'fight'; G.overlay = null; G.demo = false; G.chars = [c1, c2];
+  G.f = [new Fighter(0, c1, false), new Fighter(1, c2, c1 === c2)];
+  G.round = 1; G.parts = []; G.projs = []; G.fx = []; G.items = []; G.bld = []; G.ann = null; G.cine = null; G.koWinner = G.koLoser = null; clearStains();
+  G.phase = 'intro'; G.pt = 0; G.slow = 0; G.hitstop = 0;
+  netEl.hidden = true; syncTouch();
+}
+function guestRound(m) {
+  G.round = m.round;
+  G.bld = m.bld.map(([side, x0, w, h, solid, ci, seed]) => {
+    const b = { side, x0, x1: x0 + w, w, h, solid: !!solid, cols: BCOLS[ci] || BCOLS[0], seed, state: 'ok', t: 0, splats: [], rubble: null };
+    b.art = makeBuildingArt(b); return b;
+  });
+  updateWalls();
+  G.f[0].reset(CX - 260, 1); G.f[1].reset(CX + 260, -1);
+  G.projs = []; G.fx = []; G.cine = null; G.cam.x = CX; G.cam.z = 1; G.phase = 'intro'; G.pt = 0; G.slow = 0;
+}
+function guestStep() {
+  const r = G.overlay ? [{}, {}] : gatherHuman(0, true, false); // mis botones van al anfitrión
+  NET.send({ t: 'in', h: toBits(r[0]), p: toBits(r[1]) });
+  if (G.phase === 'end' && G.pt >= 90 && !G.overlay) { G.overlay = 'result'; G.ovIdx = 0; }
+  updateParts();
+  for (const F of G.f) if (F.state !== 'dead' || F.rag) F.scarfStep();
+  for (const e of G.fx) if ((e.type === 'boltvis' || (e.type === 'sky' && e.kind === 'bolt' && e.t >= e.delay)) && (!e.pts || G.time % 2 === 0)) e.pts = boltPts(e.x); // el rayo cambia de forma
+  updateCam();
+}
+setInterval(() => {
+  if (!NET.active) return;
+  NET.send({ t: 'k' });
+  if (performance.now() - NET.last > 10000) netLost(false);
+}, 1000);
+addEventListener('pagehide', () => { if (NET.active) NET.send({ t: 'bye' }); }); // al cerrar la pestaña, avisar al amigo
+nA.addEventListener('click', () => { Sfx.init(); if (netState === 'menu') netHost(); else if (netState === 'join') netJoin(); });
+nB.addEventListener('click', () => { Sfx.init(); if (netState === 'menu') netUI('join'); });
+nX.addEventListener('click', () => netBack());
+nin.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); netJoin(); } else if (e.key === 'Escape') netBack(); });
+nin.addEventListener('input', () => { const v = nin.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); if (v !== nin.value) nin.value = v; });
+
+// ---------- 14b. Pantalla completa y sin zoom (teléfonos y tabletas) ----------
+/* El navegador solo deja entrar a pantalla completa después de un toque,
+   así que el primer toque en el juego la activa (y otra vez si alguien se sale).
+   En iPhone Safari no existe: ahí se usa "Agregar a pantalla de inicio". */
+const fsRoot = document.documentElement;
+const fsOK = !!(fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen) && document.fullscreenEnabled !== false && document.webkitFullscreenEnabled !== false;
+const isStandalone = (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) || navigator.standalone === true;
+const fsTip = isTouch && !fsOK && !isStandalone; // iPhone: mostrar el consejo en el menú
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function goFull() {
+  if (!isTouch || !fsOK || isStandalone || isFull()) return;
+  try {
+    const r = fsRoot.requestFullscreen ? fsRoot.requestFullscreen({ navigationUI: 'hide' }) : fsRoot.webkitRequestFullscreen();
+    const lock = () => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) { /* no se puede girar */ } };
+    if (r && r.then) r.then(lock, () => {}); else lock();
+  } catch (e) { /* este navegador no deja */ }
+}
+addEventListener('touchend', goFull, true);
+addEventListener('click', goFull, true);
+// nada de zoom: ni pellizcar, ni doble toque, ni arrastrar la página
+const inPanel = e => !!(e.target && e.target.closest && e.target.closest('.nbox'));
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !inPanel(e)) e.preventDefault(); }, { passive: false });
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastTouchEnd < 350 && !inPanel(e)) e.preventDefault(); lastTouchEnd = now; }, { passive: false });
 
 // ---------- 14. Botones táctiles y clics ----------
 const touchEl = document.getElementById('touch'), tBtns = [{}, {}];
@@ -2303,25 +2634,26 @@ function buildTouch() {
     touchEl.appendChild(box);
   }
   const pb = document.createElement('button'); pb.id = 'tpause'; pb.textContent = 'II'; pb.setAttribute('aria-label', 'Pause');
-  pb.addEventListener('pointerdown', e => { e.preventDefault(); if (G.scene === 'fight' && !G.overlay && G.phase !== 'end') { G.overlay = 'pause'; G.ovIdx = 0; } });
+  pb.addEventListener('pointerdown', e => { e.preventDefault(); if (G.scene === 'fight' && !G.overlay && G.phase !== 'end') { G.overlay = G.mode === 'online' ? 'leave' : 'pause'; G.ovIdx = 0; } });
   touchEl.appendChild(pb); placePause();
 }
 function syncTouch() {
-  touchEl.hidden = !(isTouch && G.scene === 'fight'); touchEl.className = G.mode === 'cpu' ? 'solo' : 'duo';
+  touchEl.hidden = !(isTouch && G.scene === 'fight'); touchEl.className = G.mode !== '2p' ? 'solo' : 'duo';
   for (const pi of [0, 1]) { // si un jugador tiene control, no necesita los botones de la pantalla
-    const has = padsFor(pi, G.mode === 'cpu' && pi === 0).length > 0;
+    const has = (G.mode !== '2p' ? (pi === 0 ? PADS : []) : padsFor(pi, false)).length > 0;
     for (const k of ['pad', 'act']) { const el = document.getElementById(k + pi); if (el) el.style.visibility = has ? 'hidden' : ''; }
   }
 }
 function syncTouchCd() { // los botones LIGHT, HEAVY y FINISH muestran cuánto falta
   if (touchEl.hidden || G.scene !== 'fight') return;
-  G.f.forEach((F, pi) => {
-    const b = tBtns[pi]; if (!b.pl) return;
+  const pairs = G.mode === '2p' ? [[G.f[0], tBtns[0]], [G.f[1], tBtns[1]]] : [[G.f[G.mode === 'online' ? NET.me : 0], tBtns[0]]];
+  for (const [F, b] of pairs) {
+    if (!F || !b.pl) continue;
     [F.cd[0] / F.pw[0].cd, F.cd[1] / F.pw[1].cd, 1 - F.energy / 100].forEach((v, i) => {
       const el = [b.pl, b.ph, b.fin][i], r = Math.round(clamp(v, 0, 1) * 50) / 50;
       if (el._cd !== r) { el._cd = r; el.style.setProperty('--cd', r); el.classList.toggle('ready', r === 0); }
     });
-  });
+  }
 }
 cv.addEventListener('pointerdown', e => {
   Sfx.init(); cv.focus();

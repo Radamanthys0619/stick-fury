@@ -1,0 +1,30 @@
+{
+  "name": "Stick Fury",
+  "short_name": "Stick Fury",
+  "description": "Stickman fighting game: 8 fighters, weapons, powers, finishers and exploding buildings.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07050f",
+  "theme_color": "#07050f",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

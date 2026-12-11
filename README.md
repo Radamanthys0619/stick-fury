@@ -6,6 +6,20 @@ A stickman fighting game that runs in the browser: 8 fighters (viking, pirate, s
 
 Works on phones and tablets (turn the screen sideways), on a keyboard for two players, and with Xbox controllers.
 
+## Play online with a friend
+
+Each player uses their own phone, tablet or computer.
+
+1. One player picks **ONLINE → HOST GAME** and gets a 4-letter code.
+2. The other picks **ONLINE → JOIN GAME** and types the code.
+3. Both pick a fighter. The host chooses rematch or new fighters at the end.
+
+Online play only works from the link above (not inside the Claude app). It connects the two devices directly; a free PeerJS server is used only to match the code.
+
+## Full screen
+
+On Android phones and on iPad, the game goes full screen on the first tap. On iPhone, tap **Share → Add to Home Screen** and open it from the new icon.
+
 | | Player 1 | Player 2 | Controller |
 |---|---|---|---|
 | Move / jump / block | A D / W / S | ← → / ↑ / ↓ | Stick, A, LT |
