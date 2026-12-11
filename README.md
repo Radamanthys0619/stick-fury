@@ -4,6 +4,8 @@
 
 A stickman fighting game that runs in the browser: 8 fighters (viking, pirate, samurai, ninja, wizard, knight, cowboy, robot), each with a light power, a heavy power and a finisher, plus weapons and buildings that explode.
 
+Four arenas: **Blood Moon City**, **Old Japan**, **Wild West** and **Future City**. Pick one after choosing fighters, or hit RANDOM.
+
 **Play it:** https://radamanthys0619.github.io/stick-fury/
 
 Works on phones and tablets (turn the screen sideways), on a keyboard for two players, and with Xbox controllers.
