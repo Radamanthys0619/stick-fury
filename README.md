@@ -6,6 +6,12 @@ A stickman fighting game that runs in the browser: 8 fighters (viking, pirate, s
 
 Four arenas: **Blood Moon City**, **Old Japan**, **Wild West** and **Future City**. Pick one after choosing fighters, or hit RANDOM. Each arena has its own music (synthesized live in the browser): a dark synth beat, koto and taiko drums, a twangy western gallop, and synthwave.
 
+**Arena hazards** hit both fighters, always with a warning first (turn them off on the arena screen):
+- Blood Moon City: manholes blast columns of fire
+- Old Japan: roof tiles fall from the sky (watch for shadows)
+- Wild West: a steam train charges down the street. Jump over it!
+- Future City: a drone locks a laser on someone and fires
+
 **Play it:** https://radamanthys0619.github.io/stick-fury/
 
 Works on phones and tablets (turn the screen sideways), on a keyboard for two players, and with Xbox controllers.

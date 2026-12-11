@@ -323,10 +323,18 @@ const Sfx = {
   gong()    { this.tone(220, 200, .8, 'triangle', .3); this.noise(.3, .2, 2000, 'bandpass'); },
   select()  { this.tone(660, 660, .06, 'square', .07); },
   confirm() { this.tone(440, 880, .15, 'square', .08); this.tone(880, 1320, .15, 'square', .06, .08); },
+  ding()     { this.tone(1250, 1240, .3, 'triangle', .13); this.tone(2500, 2480, .18, 'sine', .05); },
+  whistleT() { this.tone(523, 540, .9, 'sawtooth', .05); this.tone(659, 680, .9, 'sawtooth', .045); this.tone(784, 800, .9, 'triangle', .04); this.noise(.9, .05, 1600, 'bandpass'); },
+  chug()     { this.noise(.1, .16, 650, 'lowpass'); },
+  beep()     { this.tone(1700, 1700, .06, 'square', .045); },
+  laserBeam(){ this.tone(240, 110, .55, 'sawtooth', .13); this.noise(.45, .22, 3200, 'bandpass', 700); this.tone(1900, 500, .35, 'square', .05); },
+  rumbleS()  { this.noise(.6, .28, 140, 'lowpass'); this.tone(55, 40, .6, 'sine', .25); },
+  shatter()  { this.noise(.25, .35, 3500, 'highpass'); this.tone(900, 300, .12, 'triangle', .14); this.noise(.15, .3, 700); },
+  fallW()    { this.tone(1500, 500, .7, 'sine', .05); },
   ui(name)  { this.uiNow = true; this[name](); this.uiNow = false; },
 };
 // en línea: el anfitrión anota cada sonido para que también suene en el aparato del amigo
-for (const n of ['punch', 'heavy', 'slash', 'whoosh', 'block', 'clang', 'fire', 'thunder', 'boom', 'explode', 'thud', 'pickup', 'jump', 'land', 'vanish', 'charge', 'zap', 'deny', 'ko', 'bell', 'gong', 'shot', 'cannonS', 'laserS', 'swish', 'holy', 'finisher', 'rope']) {
+for (const n of ['punch', 'heavy', 'slash', 'whoosh', 'block', 'clang', 'fire', 'thunder', 'boom', 'explode', 'thud', 'pickup', 'jump', 'land', 'vanish', 'charge', 'zap', 'deny', 'ko', 'bell', 'gong', 'shot', 'cannonS', 'laserS', 'swish', 'holy', 'finisher', 'rope', 'ding', 'whistleT', 'chug', 'beep', 'laserBeam', 'rumbleS', 'shatter', 'fallW']) {
   const orig = Sfx[n];
   Sfx[n] = function () { if (NET.recOn && !this.uiNow) NET.rec.push(['s', n]); orig.call(this); };
 }
@@ -1315,12 +1323,20 @@ function headFrame(J, f, s) {
 const nearestItem = me => { let best = null, bd = 1e9; for (const it of G.items) { const d = Math.abs(it.x - me.x); if (it.y > GROUND - 60 && d < bd) { bd = d; best = it; } } return best; };
 class AI {
   constructor(me, lvl) {
-    this.me = me; this.t = 0; this.hold = {};
+    this.me = me; this.t = 0; this.hold = {}; this.lvl = lvl;
     this.L = [{ react: 24, block: .15, aggr: .35, power: .25, combo: .3 }, { react: 13, block: .45, aggr: .55, power: .5, combo: .65 }, { react: 6, block: .75, aggr: .75, power: .8, combo: .95 }][lvl];
   }
   think(opp) {
     const me = this.me, L = this.L, taps = {};
     if (G.phase !== 'fight' || me.state === 'dead' || G.cine) return [{}, taps];
+    const th = hazardThreat(me); // peligros del escenario: saltar el tren o apartarse
+    if (th) {
+      if (this.hzId !== th.id) { this.hzId = th.id; this.hzDodge = Math.random() < [.35, .65, .92][this.lvl]; this.hzJumpAt = rint(240, 420); }
+      if (this.hzDodge && me.onGround && ['idle', 'walk', 'block'].includes(me.state)) {
+        if (th.train !== undefined) { if (th.train > 0 && th.train < this.hzJumpAt) return [{}, { up: true }]; }
+        else { const hh = {}; hh[th.dir > 0 ? 'right' : 'left'] = true; return [hh, {}]; }
+      }
+    }
     if (me.state === 'attack' && me.hasHit && me.move && me.move.next && Math.random() < L.combo * .25) taps.atk = true; // seguir el combo
     if (--this.t > 0) return [this.hold, taps];
     this.t = L.react + rint(0, L.react);
@@ -1579,7 +1595,7 @@ function newMatch(c1, c2, demo) {
 }
 function startRound() {
   const [a, b] = G.f;
-  G.bld = makeBuildings(); updateWalls(); // edificios nuevos en cada ronda
+  G.bld = makeBuildings(); updateWalls(); hzReset(); // edificios nuevos en cada ronda
   if (G.mode === 'online' && NET.host && !G.demo) NET.send({ t: 'round', round: G.round, bld: G.bld.map(b => [b.side, b.x0, b.w, b.h, b.solid ? 1 : 0, STAGES[G.stage].bcols.indexOf(b.cols), b.seed]) });
   a.reset(CX - 260, 1); b.reset(CX + 260, -1);
   G.items = []; G.projs = []; G.fx = []; G.hitstop = 0; G.slow = 0; G.koWinner = G.koLoser = null; G.cine = null;
@@ -1648,7 +1664,7 @@ function updateMatch() {
   } else if (G.phase === 'end' && G.pt === 90) { G.overlay = 'result'; G.ovIdx = 0; }
   a.update(b); b.update(a);
   pushApart(a, b); keepClose(a, b);
-  updateProjs(); updateFx(); updateItems(); updateBuildings(); updateParts(); updateCam();
+  updateProjs(); updateFx(); updateHazards(); updateItems(); updateBuildings(); updateParts(); updateCam();
 }
 function updateCam() { // la cámara sigue a los dos y se aleja cuando están lejos
   const [a, b] = G.f, cam = G.cam, px = F => (F.state === 'dead' ? F.rag.p.hip.x : F.x);
@@ -1658,6 +1674,237 @@ function updateCam() { // la cámara sigue a los dos y se aleja cuando están le
   cam.z = lerp(cam.z, tz, .06);
   const half = W / 2 / cam.z, lo = G.wl - 240 + half, hi = G.wr + 240 - half;
   cam.x = lo <= hi ? clamp(lerp(cam.x, tx, .1), lo, hi) : lerp(cam.x, (G.wl + G.wr) / 2, .1);
+}
+
+// ---------- 11c. PELIGROS DE CADA ESCENARIO ----------
+/* Cada escenario tiene un peligro que ataca a los DOS luchadores, siempre con aviso antes:
+   ciudad: alcantarillas que escupen fuego · Japón: tejas que caen del techo
+   oeste: un tren que cruza la calle (¡salta!) · futuro: un dron que dispara un láser.
+   Todo es datos simples (números), así el anfitrión los manda al invitado en línea. */
+const HZ_HIT = {
+  vent: { dmg: 10, kb: 4, kby: -13, stun: 24, knock: true, unblock: true, blood: 0 },
+  tile: { dmg: 9, kb: 5, kby: -6, stun: 22, unblock: true, blood: 1 },
+  train: { dmg: 16, kb: 22, kby: -9, stun: 40, knock: true, unblock: true, heavy: true, blood: 2 },
+  laser: { dmg: 11, kb: 9, kby: -7, stun: 26, knock: true, unblock: true, blood: 1 },
+};
+const HZ_NAME = { vent: 'FIRE VENTS!', tile: 'LOOK OUT ABOVE!', train: 'TRAIN COMING!  JUMP!', drone: 'DRONE LOCKING ON!' };
+const TRAIN_LEN = 360, TRAIN_SPD = 28, TRAIN_H = 62;
+G.hazards = true;
+try { G.hazards = localStorage.getItem('sticksfury-hazards') !== 'off'; } catch (e) { /* sin memoria del navegador */ }
+G.hz = []; G.hzT = 400; G.hzN = 0;
+const ventXs = () => { const xs = []; for (let k = -5; k <= 5; k++) { const x = CX + k * 260; if (x > G.wl + 50 && x < G.wr - 50) xs.push(x); } return xs; };
+const viewHalf = () => W / 2 / G.cam.z;
+function hzReset() { G.hz = []; G.hzT = rint(360, 540); } // el primer peligro llega a los 6-9 segundos
+function hzHit(F, m, x, y, dir) { if (G.phase === 'fight' && F.state !== 'dead' && F.hittable()) F.takeHit(null, m, x, y, dir); }
+function hzWarn(h) { // ¿está avisando todavía?
+  if (h.k === 'vent') return h.t < 70;
+  if (h.k === 'train') return h.t < 120 || G.f.some(F => !h.hit[F.pi] && F.state !== 'dead' && (F.x - h.x) * h.dir > 0 && (F.x - h.x) * h.dir < 600);
+  if (h.k === 'drone') return h.t < 175;
+  return h.tiles.some(tl => !tl.on);
+}
+function spawnHazard() {
+  const k = STAGES[G.stage].key, id = ++G.hzN, alive = G.f.filter(F => F.state !== 'dead');
+  if (!alive.length) return;
+  if (k === 'city') {
+    const xs = ventXs(), near = F => xs.reduce((bx, x) => (Math.abs(x - F.x) < Math.abs(bx - F.x) ? x : bx), xs[0]);
+    const on = [...new Set(alive.map(near).concat(pick(xs)))];
+    G.hz.push({ k: 'vent', id, t: 0, xs: on, hit: [0, 0] });
+    Sfx.rumbleS();
+  } else if (k === 'japan') {
+    const xs = alive.map(F => F.x + rand(-45, 45));
+    for (let i = 0; i < 3; i++) xs.push(rand(Math.max(G.wl + 60, G.cam.x - viewHalf() + 80), Math.min(G.wr - 60, G.cam.x + viewHalf() - 80)));
+    G.hz.push({ k: 'tile', id, t: 0, tiles: xs.map((x, i) => ({ x, d: i * 12 + rint(0, 10), on: 0, y: 0, vy: 0, r: rand(0, 6), done: 0, hit: [0, 0] })) });
+  } else if (k === 'west') {
+    G.hz.push({ k: 'train', id, t: 0, dir: Math.random() < .5 ? 1 : -1, x: 0, hit: [0, 0] });
+    Sfx.ding();
+  } else {
+    const tgt = alive[rint(0, alive.length - 1)].pi, side = Math.random() < .5 ? -1 : 1;
+    G.hz.push({ k: 'drone', id, t: 0, tgt, x: G.cam.x + side * (viewHalf() + 120), y: GROUND - 640, ax: G.f[tgt].x, hit: [0, 0] });
+    Sfx.beep();
+  }
+}
+const HZ_UPD = {
+  vent(h) {
+    if (h.t < 70) {
+      if (h.t % 4 === 0) for (const x of h.xs) part({ k: 'smoke', x: x + rand(-16, 16), y: GROUND - 4, vx: rand(-.4, .4), vy: rand(-2.2, -1), s: rand(8, 14), life: 40, max: 40 });
+      if (h.t === 35) Sfx.rumbleS();
+      if (h.t % 10 === 0) shake(1.5);
+    } else if (h.t < 115) {
+      if (h.t === 70) { Sfx.fire(); Sfx.boom(); shake(8); for (const x of h.xs) scorch(x, 34); }
+      for (const x of h.xs) {
+        for (let i = 0; i < 3; i++) part({ k: 'fire', x: x + rand(-18, 18), y: GROUND - rand(0, 30), vx: rand(-1.2, 1.2), vy: rand(-12, -7), s: rand(14, 24), life: rint(18, 30), max: 30 });
+        for (const F of G.f) if (!h.hit[F.pi] && Math.abs(F.x - x) < 40 && F.y > GROUND - 260) { h.hit[F.pi] = 1; hzHit(F, HZ_HIT.vent, F.x, F.y - 40, Math.sign(F.x - x) || F.f * -1); }
+      }
+    } else if (h.t > 135) h.dead = 1;
+  },
+  tile(h) {
+    for (const tl of h.tiles) {
+      if (tl.done) continue;
+      if (!tl.on && h.t >= tl.d + 60) { tl.on = 1; tl.y = GROUND - 650; tl.vy = 4; if (tl === h.tiles[0]) Sfx.fallW(); }
+      if (tl.on) {
+        tl.vy += 1.1; tl.y += tl.vy; tl.r += .25;
+        for (const F of G.f) if (!tl.hit[F.pi] && Math.abs(F.x - tl.x) < 40 && tl.y > F.y - 150 * F.sc && tl.y < F.y + 10) { tl.hit[F.pi] = 1; hzHit(F, HZ_HIT.tile, F.x, tl.y, Math.sign(F.x - tl.x) || 1); }
+        if (tl.y >= GROUND - 14) {
+          tl.done = 1; Sfx.shatter(); shake(3);
+          for (let i = 0; i < 12; i++) part({ k: 'debris', x: tl.x + rand(-14, 14), y: GROUND - 10, vx: rand(-6, 6), vy: rand(-9, -3), r: rand(0, 6), spin: rand(-.4, .4), w: rand(6, 14), h: rand(4, 8), c: i % 3 ? '#2c3042' : '#4a5068', life: rint(50, 90), max: 90 });
+          dust(tl.x, GROUND, 8);
+        }
+      }
+    }
+    if (h.tiles.every(tl => tl.done)) h.dead = 1;
+  },
+  train(h) {
+    if (h.t < 120) {
+      if (h.t % 24 === 0) Sfx.ding();
+      if (h.t === 70) Sfx.whistleT();
+      if (h.t === 119) h.x = G.cam.x - h.dir * (viewHalf() + 80); // el frente entra por el borde de la pantalla
+      return;
+    }
+    h.x += h.dir * TRAIN_SPD;
+    const back = h.x - h.dir * TRAIN_LEN, lo = Math.min(h.x, back), hi = Math.max(h.x, back);
+    if (h.t % 6 === 0) Sfx.chug();
+    if (h.t % 2 === 0) part({ k: 'plume', x: h.x - h.dir * 56, y: GROUND - 122, vx: -h.dir * rand(3, 6), vy: rand(-2.5, -1), s: rand(12, 20), life: rint(40, 60), max: 60 });
+    if (h.t % 3 === 0) dust(h.x - h.dir * rand(0, TRAIN_LEN), GROUND, 2);
+    shake(1.2);
+    for (const F of G.f) if (!h.hit[F.pi] && F.x > lo - 24 && F.x < hi + 24 && F.y > GROUND - TRAIN_H) { h.hit[F.pi] = 1; hzHit(F, HZ_HIT.train, F.x, F.y - 60, h.dir); rumbleAll(.8, .8, 260); }
+    if (Math.abs(back - G.cam.x) > viewHalf() + 200 && Math.sign(back - G.cam.x) === h.dir) h.dead = 1;
+  },
+  drone(h) {
+    const T = G.f[h.tgt];
+    if (h.t < 60) { h.x = lerp(h.x, T.x, .07); h.y = lerp(h.y, GROUND - 390, .07); h.ax = h.x; }
+    else if (h.t < 150) { h.ax = lerp(h.ax, T.x, .06); h.x = lerp(h.x, h.ax, .08); h.y = GROUND - 390 + Math.sin(h.t * .1) * 6; if (h.t % 15 === 0) Sfx.beep(); }
+    else if (h.t < 175) { if (h.t % 5 === 0) Sfx.beep(); }
+    else if (h.t < 195) {
+      if (h.t === 175) { Sfx.laserBeam(); scorch(h.ax, 28); shake(6); G.flashA = Math.max(G.flashA, .12); }
+      if (h.t % 2 === 0) sparks(h.ax, GROUND - 4, Math.random() < .5 ? 1 : -1, 4, '#9fe9ff');
+      for (const F of G.f) if (!h.hit[F.pi] && Math.abs(F.x - h.ax) < 36 && F.y > h.y) { h.hit[F.pi] = 1; hzHit(F, HZ_HIT.laser, F.x, F.y - 70, Math.sign(F.x - h.ax) || 1); }
+    } else { h.y -= 9; h.x += 6; if (h.t > 260) h.dead = 1; }
+  },
+};
+function updateHazards() {
+  if (G.phase === 'fight' && G.hazards && !G.cine && !G.hz.length && --G.hzT <= 0) { spawnHazard(); G.hzT = rint(600, 840); }
+  for (const h of G.hz) { h.t++; HZ_UPD[h.k](h); }
+  G.hz = G.hz.filter(h => !h.dead);
+}
+function hazardThreat(me) { // para la CPU: ¿hay que saltar o moverse?
+  for (const h of G.hz) {
+    if (h.k === 'train' && h.t >= 112) {
+      const front = h.t < 120 ? G.cam.x - h.dir * (viewHalf() + 80) : h.x, d = (me.x - front) * h.dir;
+      if (d > -TRAIN_LEN && d < 520) return { id: h.id, train: d }; // d = qué tan lejos viene el frente
+    } else if (h.k === 'tile') { const tl = h.tiles.find(q => !q.done && Math.abs(me.x - q.x) < 60); if (tl) return { id: h.id, dir: Math.sign(me.x - tl.x) || 1 }; }
+    else if (h.k === 'drone' && h.t > 120 && h.t < 190 && Math.abs(me.x - h.ax) < 70) return { id: h.id, dir: Math.sign(me.x - h.ax) || 1 };
+    else if (h.k === 'vent' && h.t < 110) { const x = h.xs.find(v => Math.abs(me.x - v) < 60); if (x !== undefined) return { id: h.id, dir: Math.sign(me.x - x) || 1 }; }
+  }
+  return null;
+}
+// --- dibujo de los peligros (atrás = en el piso, adelante = encima de todo) ---
+function drawTrain(x, dir) { // locomotora de vapor y vagón de carbón (x = punta delantera)
+  ctx.save(); ctx.translate(x, GROUND); ctx.scale(dir, 1);
+  const blk = '#1d1a22', red = '#b4302a', brass = '#d9a441';
+  ctx.fillStyle = '#2a2430'; ctx.fillRect(-TRAIN_LEN, -24, TRAIN_LEN - 6, 9); // chasis
+  ctx.fillStyle = blk; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(-24, -34); ctx.lineTo(-24, -6); ctx.fill(); // quitapiedras
+  ctx.strokeStyle = '#4a4450'; ctx.lineWidth = 2; for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-i * 6, -6); ctx.lineTo(-24, -34 + i * 6); ctx.stroke(); }
+  ctx.fillStyle = blk; rrect(-188, -76, 168, 54, 26); ctx.fill(); // caldera
+  ctx.fillStyle = brass; for (const bx of [-56, -110, -156]) ctx.fillRect(bx, -76, 5, 54);
+  ctx.fillStyle = '#2c2732'; ctx.beginPath(); ctx.arc(-26, -49, 26, -Math.PI / 2, Math.PI / 2); ctx.fill();
+  ctx.fillStyle = blk; ctx.fillRect(-66, -112, 20, 38); ctx.fillRect(-73, -120, 34, 10); // chimenea
+  ctx.fillStyle = brass; ctx.beginPath(); ctx.arc(-126, -78, 11, Math.PI, 0); ctx.fill(); // domo
+  const hl = ctx.createRadialGradient(-20, -84, 2, -20, -84, 56); hl.addColorStop(0, 'rgba(255,236,170,.9)'); hl.addColorStop(1, 'rgba(255,236,170,0)');
+  ctx.fillStyle = hl; ctx.fillRect(-76, -140, 130, 112); ctx.fillStyle = '#fff3c8'; ctx.fillRect(-27, -91, 12, 12); // farol
+  ctx.fillStyle = red; ctx.fillRect(-268, -104, 82, 82); ctx.fillStyle = blk; ctx.fillRect(-274, -112, 94, 10); // cabina
+  ctx.fillStyle = '#ffcf73'; ctx.fillRect(-256, -94, 24, 24); ctx.fillRect(-222, -94, 24, 24);
+  ctx.fillStyle = '#3a2a20'; ctx.fillRect(-TRAIN_LEN + 4, -60, 82, 38); ctx.fillStyle = '#121014'; ctx.beginPath(); ctx.ellipse(-TRAIN_LEN + 45, -60, 38, 11, 0, Math.PI, 0); ctx.fill(); // carbón
+  const spin = G.time * .5;
+  for (const [wx, wr] of [[-52, 15], [-104, 22], [-156, 22], [-212, 15], [-300, 13], [-336, 13]]) { // ruedas con bielas
+    ctx.fillStyle = red; ctx.beginPath(); ctx.arc(wx, -wr, wr, 0, 7); ctx.fill();
+    ctx.fillStyle = blk; ctx.beginPath(); ctx.arc(wx, -wr, wr * .35, 0, 7); ctx.fill();
+    ctx.strokeStyle = blk; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(wx + Math.cos(spin) * wr * .8, -wr + Math.sin(spin) * wr * .8); ctx.lineTo(wx - Math.cos(spin) * wr * .8, -wr - Math.sin(spin) * wr * .8); ctx.stroke();
+  }
+  ctx.strokeStyle = '#c9c2cc'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-104 + Math.cos(spin) * 14, -22 + Math.sin(spin) * 14); ctx.lineTo(-156 + Math.cos(spin) * 14, -22 + Math.sin(spin) * 14); ctx.stroke();
+  ctx.restore();
+}
+function drawDrone(x, y, eye) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.strokeStyle = '#2a3350'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-44, -8); ctx.lineTo(44, -8); ctx.stroke();
+  for (const rx of [-44, 44]) { ctx.fillStyle = 'rgba(190,230,255,.35)'; ctx.beginPath(); ctx.ellipse(rx, -14, 26, 4 + Math.abs(Math.sin(G.time * 1.7)) * 3, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#2a3350'; ctx.fillRect(rx - 3, -16, 6, 10); }
+  ctx.fillStyle = '#141b36'; ctx.beginPath(); ctx.ellipse(0, 0, 32, 16, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#2ef2ff'; ctx.fillRect(-26, -2, 52, 3);
+  const g = ctx.createRadialGradient(0, 10, 1, 0, 10, 22); g.addColorStop(0, eye); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(-22, -12, 44, 44);
+  ctx.fillStyle = eye; ctx.beginPath(); ctx.arc(0, 10, 6, 0, 7); ctx.fill();
+  if (G.time % 30 < 15) { ctx.fillStyle = '#ff3b4f'; ctx.fillRect(-36, -4, 4, 4); ctx.fillRect(32, -4, 4, 4); }
+  ctx.restore();
+}
+function drawHazards(front) {
+  for (const h of G.hz) {
+    if (h.k === 'vent') {
+      for (const x of h.xs) {
+        if (!front) { // tapa que tiembla y brilla
+          const a = h.t < 70 ? .25 + .35 * Math.abs(Math.sin(h.t * .3)) : .7;
+          const g = ctx.createRadialGradient(x, GROUND + 8, 4, x, GROUND + 8, 70); g.addColorStop(0, 'rgba(255,140,40,' + a + ')'); g.addColorStop(1, 'rgba(255,90,30,0)');
+          ctx.fillStyle = g; ctx.fillRect(x - 70, GROUND - 60, 140, 90);
+          if (h.t < 70) { ctx.fillStyle = '#ff9a3c'; ctx.beginPath(); ctx.ellipse(x + rand(-1.5, 1.5), GROUND + 10 + rand(-1.5, 1.5), 30, 7, 0, 0, 7); ctx.fill(); }
+        } else if (h.t >= 70 && h.t < 115) { // columna de fuego
+          const k = h.t < 76 ? (h.t - 70) / 6 : h.t > 104 ? (115 - h.t) / 11 : 1, top = GROUND - 270 * k;
+          const g = ctx.createLinearGradient(0, top, 0, GROUND); g.addColorStop(0, 'rgba(255,90,30,0)'); g.addColorStop(.3, 'rgba(255,120,40,.85)'); g.addColorStop(1, 'rgba(255,240,170,.95)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 34 - rand(0, 6), GROUND); ctx.quadraticCurveTo(x - 20, GROUND - 140 * k, x + rand(-10, 10), top); ctx.quadraticCurveTo(x + 20, GROUND - 140 * k, x + 34 + rand(0, 6), GROUND); ctx.fill();
+        }
+      }
+    } else if (h.k === 'tile') {
+      for (const tl of h.tiles) {
+        if (tl.done) continue;
+        if (!front) { // sombra que crece
+          const p = !tl.on ? clamp((h.t - tl.d) / 60, 0, 1) : clamp(1 - (GROUND - tl.y) / 650, 0, 1);
+          ctx.fillStyle = 'rgba(0,0,0,' + (.15 + p * .4) + ')'; ctx.beginPath(); ctx.ellipse(tl.x, GROUND + 6, 20 + p * 22, 5 + p * 3, 0, 0, 7); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,70,70,' + (.3 + .4 * Math.abs(Math.sin(G.time * .3))) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(tl.x, GROUND + 6, 30 + p * 16, 8, 0, 0, 7); ctx.stroke();
+        } else if (tl.on) { // la teja cayendo
+          ctx.save(); ctx.translate(tl.x, tl.y); ctx.rotate(tl.r);
+          ctx.fillStyle = '#2c3042'; ctx.beginPath(); ctx.moveTo(-26, -8); ctx.quadraticCurveTo(0, -20, 26, -8); ctx.lineTo(24, 8); ctx.quadraticCurveTo(0, -4, -24, 8); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(-20, -12, 40, 3); ctx.restore();
+          ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(tl.x, tl.y - 20); ctx.lineTo(tl.x, tl.y - 20 - Math.min(80, tl.vy * 4)); ctx.stroke();
+        }
+      }
+    } else if (h.k === 'train') {
+      if (front && h.t >= 120) drawTrain(h.x, h.dir);
+    } else if (h.k === 'drone') {
+      const locked = h.t >= 150 && h.t < 175, firing = h.t >= 175 && h.t < 195;
+      if (!front) {
+        if (h.t >= 60 && h.t < 195) { ctx.strokeStyle = 'rgba(255,40,60,' + (locked ? .9 : .5) + ')'; ctx.lineWidth = locked ? 3 : 2; ctx.beginPath(); ctx.ellipse(h.ax, GROUND + 6, locked ? 26 : 34, 7, 0, 0, 7); ctx.stroke(); }
+      } else {
+        if (h.t >= 60 && h.t < 175) { // mira láser
+          ctx.strokeStyle = 'rgba(255,40,60,' + (locked ? .55 + .4 * (G.time % 4 < 2) : .35) + ')'; ctx.lineWidth = locked ? 3 : 1.5;
+          if (!locked) ctx.setLineDash([10, 8]);
+          ctx.beginPath(); ctx.moveTo(h.x, h.y + 14); ctx.lineTo(h.ax, GROUND); ctx.stroke(); ctx.setLineDash([]);
+        }
+        if (firing) { // rayo
+          const w = 26 + Math.sin(h.t * 2) * 6, g = ctx.createLinearGradient(h.ax - w, 0, h.ax + w, 0);
+          g.addColorStop(0, 'rgba(46,242,255,0)'); g.addColorStop(.35, 'rgba(46,242,255,.8)'); g.addColorStop(.5, 'rgba(240,255,255,1)'); g.addColorStop(.65, 'rgba(255,61,242,.8)'); g.addColorStop(1, 'rgba(255,61,242,0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(h.x - 8, h.y + 12); ctx.lineTo(h.x + 8, h.y + 12); ctx.lineTo(h.ax + w, GROUND); ctx.lineTo(h.ax - w, GROUND); ctx.fill();
+          ctx.fillStyle = 'rgba(200,255,255,.5)'; ctx.beginPath(); ctx.ellipse(h.ax, GROUND, 60, 12, 0, 0, 7); ctx.fill();
+        }
+        drawDrone(h.x, h.y, h.t >= 60 && h.t < 195 ? '#ff2a40' : '#2ef2ff');
+      }
+    }
+  }
+}
+function drawHazardWarn() { // aviso grande arriba (en la pantalla)
+  const h = G.hz.find(hzWarn);
+  if (!h || G.phase !== 'fight') return;
+  const blink = G.time % 20 < 13;
+  ctx.save(); ctx.textAlign = 'center'; ctx.font = '30px ' + FONT;
+  let txt = HZ_NAME[h.k];
+  if (h.k === 'train' && h.t >= 120) txt = 'JUMP!';
+  const tw = ctx.measureText(txt).width + 50, y = 150;
+  ctx.fillStyle = blink ? 'rgba(210,24,48,.92)' : 'rgba(120,10,30,.85)'; rrect(W / 2 - tw / 2, y - 28, tw, 42, 21); ctx.fill();
+  ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#ffd23f'; ctx.fillText(txt, W / 2, y + 3);
+  if (h.k === 'train' && h.t < 120) { // flecha y luz roja del lado por donde viene
+    const sx = h.dir > 0 ? 0 : W, g = ctx.createLinearGradient(sx, 0, sx + h.dir * 160, 0);
+    g.addColorStop(0, 'rgba(255,30,50,' + (blink ? .45 : .15) + ')'); g.addColorStop(1, 'rgba(255,30,50,0)');
+    ctx.fillStyle = g; ctx.fillRect(Math.min(sx, sx + h.dir * 160), 0, 160, H);
+    const ax = h.dir > 0 ? 60 : W - 60;
+    ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(ax + h.dir * 34, GROUND - 120); ctx.lineTo(ax - h.dir * 10, GROUND - 150); ctx.lineTo(ax - h.dir * 10, GROUND - 90); ctx.fill();
+  }
+  ctx.restore();
 }
 
 // ---------- 12. Escenas: título, selección, pausa y resultado ----------
@@ -1883,6 +2130,11 @@ function cityFloor() { // la calle
   for (const y of [16, 48, 110]) { ctx.moveTo(-400, GROUND + y); ctx.lineTo(WORLD_W + 400, GROUND + y); }
   ctx.stroke();
   ctx.fillStyle = 'rgba(255,210,90,.22)'; for (let x = -400; x < WORLD_W + 400; x += 140) ctx.fillRect(x, GROUND + 72, 70, 4);
+  for (let k = -5; k <= 5; k++) { // tapas de alcantarilla (de aquí sale el fuego)
+    const x = CX + k * 260; ctx.fillStyle = '#1a1222'; ctx.beginPath(); ctx.ellipse(x, GROUND + 10, 32, 8, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, GROUND + 10, 26, 6, 0, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - 18, GROUND + 10); ctx.lineTo(x + 18, GROUND + 10); ctx.stroke();
+  }
   ctx.fillStyle = 'rgba(255,92,112,.55)'; ctx.fillRect(-400, GROUND, WORLD_W + 800, 2);
 }
 function cityProps() { // dos faroles
@@ -2187,6 +2439,8 @@ function westFloor() { // calle de tierra con huellas de carretas
   ctx.fillStyle = 'rgba(255,210,150,.08)'; ctx.fillRect(-400, GROUND + 46, WORLD_W + 800, 2); ctx.fillRect(-400, GROUND + 84, WORLD_W + 800, 2);
   for (let i = 0; i < 220; i++) { const px = -400 + ((i * 7919) % (WORLD_W + 800)), py = GROUND + 8 + ((i * 6151) % 160); ctx.fillStyle = i % 2 ? 'rgba(60,25,10,.4)' : 'rgba(255,215,160,.16)'; ctx.fillRect(px, py, 3 + (i % 3), 2); }
   ctx.fillStyle = 'rgba(255,200,130,.08)'; ctx.fillRect(-400, GROUND, WORLD_W + 800, 14);
+  ctx.fillStyle = 'rgba(60,30,15,.55)'; for (let x = -400; x < WORLD_W + 400; x += 26) ctx.fillRect(x, GROUND + 2, 12, 14); // durmientes
+  ctx.fillStyle = '#8d8a92'; ctx.fillRect(-400, GROUND + 4, WORLD_W + 800, 3); ctx.fillRect(-400, GROUND + 12, WORLD_W + 800, 3); // rieles del tren
   ctx.fillStyle = 'rgba(255,190,120,.5)'; ctx.fillRect(-400, GROUND, WORLD_W + 800, 2);
 }
 function westProps() { // postes con farol, barriles y una planta rodadora
@@ -2413,17 +2667,19 @@ function stageThumb(i) {
 }
 // --- pantalla: CHOOSE THE ARENA ---
 const STG_CARDS = [{ x: 125, y: 98, w: 500, h: 281 }, { x: 655, y: 98, w: 500, h: 281 }, { x: 125, y: 404, w: 500, h: 281 }, { x: 655, y: 404, w: 500, h: 281 }];
-const STG_RND = { x: 1050, y: 26, w: 190, h: 46 };
+const STG_RND = { x: 1050, y: 26, w: 190, h: 46 }, STG_HZ = { x: 808, y: 26, w: 226, h: 46 };
+const stgSend = (i, d, go) => NET.send({ t: 'stg', i, d, go, hz: G.hazards ? 1 : 0 });
+function toggleHazards() { G.hazards = !G.hazards; Sfx.ui('select'); try { localStorage.setItem('sticksfury-hazards', G.hazards ? 'on' : 'off'); } catch (e) { /* nada */ } if (G.mode === 'online' && NET.host) stgSend(G.stg, -1); }
 const stgCanPick = () => !(G.mode === 'online' && !NET.host);
 function goStage() {
   G.scene = 'stage'; G.overlay = null; G.stg = G.lastStage; G.stgPick = -1; G.stgT = 0; netEl.hidden = true; syncTouch();
-  if (G.mode === 'online' && NET.host) NET.send({ t: 'stg', i: G.stg, d: -1, go: 1 });
+  if (G.mode === 'online' && NET.host) stgSend(G.stg, -1, 1);
 }
 function stagePick(i) { // i = 4 es "al azar"
   if (G.stgPick >= 0 || !stgCanPick()) return;
   const real = i === 4 ? rint(0, STAGES.length - 1) : i;
   G.stg = i; G.stgPick = real; G.stgT = 0; G.lastStage = i; Sfx.ui('confirm');
-  if (G.mode === 'online' && NET.host) NET.send({ t: 'stg', i, d: real });
+  if (G.mode === 'online' && NET.host) stgSend(i, real);
 }
 function stageBack() {
   if (G.mode === 'online') { if (NET.host) { goSelect(); NET.send({ t: 'go', to: 'select' }); netSendSel(); } else netLeave(); }
@@ -2434,18 +2690,18 @@ function stageStep() {
   if (G.stgPick >= 0) { if (++G.stgT > 42 && stgCanPick()) { G.stage = G.stgPick; startFight(); } return; }
   if (!stgCanPick()) { if (h.pause) netLeave(); return; }
   const before = G.stg;
-  if (h.left) G.stg = (G.stg + 4) % 5;
-  if (h.right) G.stg = (G.stg + 1) % 5;
-  if (h.up || h.down) G.stg = G.stg === 4 ? 0 : G.stg < 2 ? G.stg + 2 : G.stg - 2;
-  if (G.stg !== before) { Sfx.ui('select'); if (G.mode === 'online') NET.send({ t: 'stg', i: G.stg, d: -1 }); }
-  if (h.ok) stagePick(G.stg);
+  if (h.left) G.stg = (G.stg + 5) % 6;
+  if (h.right) G.stg = (G.stg + 1) % 6;
+  if (h.up || h.down) G.stg = G.stg >= 4 ? 0 : G.stg < 2 ? G.stg + 2 : G.stg - 2;
+  if (G.stg !== before) { Sfx.ui('select'); if (G.mode === 'online') stgSend(G.stg, -1); }
+  if (h.ok) { if (G.stg === 5) toggleHazards(); else stagePick(G.stg); }
   else if (h.back || h.pause) stageBack();
 }
 function drawStageSel() {
   const hover = G.stgPick >= 0 ? G.stgPick : G.stg < 4 ? G.stg : G.stage;
   drawSky(hover);
   ctx.fillStyle = 'rgba(7,5,15,.6)'; ctx.fillRect(0, 0, W, H);
-  ctx.textAlign = 'center'; outlined('CHOOSE THE ARENA', W / 2, 66, 50, '#ffffff', 8);
+  ctx.textAlign = 'left'; outlined('CHOOSE THE ARENA', 152, 64, 44, '#ffffff', 8);
   const can = stgCanPick(), flash = G.stgPick >= 0 && G.stgT % 8 < 4;
   STAGES.forEach((st, i) => {
     const c = STG_CARDS[i], sel = G.stg === i || G.stgPick === i, lift = sel ? 6 : 0;
@@ -2468,11 +2724,17 @@ function drawStageSel() {
   ctx.strokeStyle = rs ? '#ffd23f' : 'rgba(255,255,255,.3)'; ctx.lineWidth = rs ? 3 : 2; ctx.stroke();
   ctx.textAlign = 'center'; ctx.font = '28px ' + FONT; ctx.fillStyle = '#ffffff'; ctx.fillText('? RANDOM', R.x + R.w / 2, R.y + 33);
   if (can) G.hits.push({ x: R.x, y: R.y, w: R.w, h: R.h, fn: () => { G.stg = 4; stagePick(4); } });
+  const Z = STG_HZ, zs = G.stg === 5, zon = can ? G.hazards : NET.hzHost !== false; // interruptor de peligros
+  ctx.fillStyle = zs ? 'rgba(255,90,46,.95)' : 'rgba(15,9,28,.85)'; rrect(Z.x, Z.y, Z.w, Z.h, 23); ctx.fill();
+  ctx.strokeStyle = zs ? '#ffd23f' : 'rgba(255,255,255,.3)'; ctx.lineWidth = zs ? 3 : 2; ctx.stroke();
+  ctx.font = '26px ' + FONT; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.fillText('HAZARDS: ', Z.x + Z.w / 2 - 22, Z.y + 32);
+  ctx.fillStyle = zon ? '#7dffb0' : '#ff8fa3'; ctx.fillText(zon ? 'ON' : 'OFF', Z.x + Z.w / 2 + 64, Z.y + 32);
+  if (can) G.hits.push({ x: Z.x, y: Z.y, w: Z.w, h: Z.h, fn: () => { G.stg = 5; toggleHazards(); } });
   ctx.fillStyle = 'rgba(15,9,28,.85)'; rrect(20, 26, 110, 44, 22); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 2; ctx.stroke();
   ctx.font = '24px ' + FONT; ctx.fillStyle = '#ffffff'; ctx.fillText(G.mode === 'online' && !NET.host ? 'LEAVE' : 'BACK', 75, 56);
   G.hits.push({ x: 20, y: 26, w: 110, h: 44, fn: stageBack });
   ctx.font = '600 15px ' + SANS; ctx.fillStyle = 'rgba(255,255,255,.75)';
-  ctx.fillText(!can ? 'Your friend is choosing the arena…' : isTouch ? 'Tap an arena to fight there' : 'Arrows or WASD to choose  ·  Enter or F to pick  ·  Esc back', W / 2, 708);
+  ctx.textAlign = 'center'; ctx.fillText(!can ? 'Your friend is choosing the arena…' : isTouch ? 'Tap an arena to fight there' : 'Arrows or WASD to choose  ·  Enter or F to pick  ·  Esc back', W / 2, 708);
 }
 
 
@@ -2840,6 +3102,7 @@ function drawWorld() {
   for (const b of G.bld) drawBuilding(b);
   ctx.drawImage(stainC, 0, 0);
   drawLamps();
+  drawHazards(false);
   for (const F of G.f) { // sombras
     const x = F.state === 'dead' ? F.rag.p.hip.x : F.x, hgt = F.state === 'dead' ? 0 : GROUND - F.y;
     if (F.state === 'vanish' && F.st < 14) continue;
@@ -2910,6 +3173,7 @@ function drawWorld() {
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(F.x - 150, F.y - 210, 300, 300); ctx.restore();
     drawFighter(F);
   }
+  drawHazards(true);
   ctx.restore();
   drawAmb(true);
   if (G.flashA > .02) { ctx.fillStyle = 'rgba(255,255,255,' + G.flashA + ')'; ctx.fillRect(0, 0, W, H); }
@@ -3181,7 +3445,7 @@ function render() {
   ctx.textBaseline = 'alphabetic'; G.hits = [];
   if (G.scene === 'select') drawSelect();
   else if (G.scene === 'stage') drawStageSel();
-  else { drawWorld(); if (G.scene === 'fight') { drawHUD(); drawCine(); drawAnnounce(); } else if (G.scene === 'title') drawTitle(); else { ctx.fillStyle = 'rgba(7,5,15,.55)'; ctx.fillRect(0, 0, W, H); } }
+  else { drawWorld(); if (G.scene === 'fight') { drawHUD(); drawHazardWarn(); drawCine(); drawAnnounce(); } else if (G.scene === 'title') drawTitle(); else { ctx.fillStyle = 'rgba(7,5,15,.55)'; ctx.fillRect(0, 0, W, H); } }
   if (G.overlay) drawOverlay();
   drawToast();
   ctx.restore();
@@ -3195,7 +3459,7 @@ function render() {
      y dibuja la "foto" del juego que el anfitrión le manda 60 veces por segundo.
    - Los dos aparatos se conectan directo (WebRTC) con la librería PeerJS;
      su servidor gratis solo sirve para encontrarse con el código. */
-const NET_VER = 'sf-online-3';                 // los dos deben tener la misma versión
+const NET_VER = 'sf-online-4';                 // los dos deben tener la misma versión
 const CODECH = 'ABCDEFGHJKLNPQRSTUVWXYZ23456789'; // sin letras que se confunden (I, O, M, 0, 1)
 const NBITS = ['left', 'right', 'up', 'down', 'atk', 'thr', 'pl', 'ph', 'fin'];
 const netEl = document.getElementById('net'), nmsg = document.getElementById('nmsg'), ncode = document.getElementById('ncode');
@@ -3393,7 +3657,8 @@ function netMsg(m) { // llegó un mensaje del otro aparato
     case 'stg': // el anfitrión está escogiendo el escenario
       if (NET.host) break;
       if (G.scene !== 'stage' || m.go) { G.scene = 'stage'; G.overlay = null; G.stgPick = -1; G.stgT = 0; syncTouch(); }
-      G.stg = clamp(m.i | 0, 0, 4); if (m.d >= 0) { G.stgPick = clamp(m.d | 0, 0, STAGES.length - 1); G.stgT = 0; Sfx.ui('confirm'); }
+      if (m.hz !== undefined) NET.hzHost = !!m.hz;
+      G.stg = clamp(m.i | 0, 0, 5); if (m.d >= 0) { G.stgPick = clamp(m.d | 0, 0, STAGES.length - 1); G.stgT = 0; Sfx.ui('confirm'); }
       break;
     case 'round': if (!NET.host && G.f.length) guestRound(m); break;
     case 's': if (!NET.host && G.scene === 'fight' && G.f.length && G.bld.length) applySnap(m.s, m.e || []); break;
@@ -3446,7 +3711,7 @@ function snap() {
     kw: G.koWinner ? G.koWinner.pi : -1, kl: G.koLoser ? G.koLoser.pi : -1, ci: G.cine ? [G.cine.F.pi, G.cine.t, G.cine.dur] : null,
     it: G.items.map(i => [i.w, i.x, i.y, i.blood]),
     pr: G.projs.map(p => (p.type === 'pw' ? [1, p.key, p.x, p.y, p.vx, p.rot, p.f, p.x0, p.y0, p.life, p.owner.pi] : [0, p.w, p.x, p.y, p.rot, p.f, p.blood])),
-    fx: G.fx.map(fxOut), bl: G.bld.map(b => [b.state, b.t]),
+    fx: G.fx.map(fxOut), bl: G.bld.map(b => [b.state, b.t]), hz: G.hz,
   };
 }
 function applySnap(s, ev) { // el invitado copia la foto y repite los efectos
@@ -3466,7 +3731,7 @@ function applySnap(s, ev) { // el invitado copia la foto y repite los efectos
   G.items = s.it.map(([w, x, y, blood]) => ({ w, x, y, vy: 0, blood }));
   G.projs = s.pr.map(a => (a[0] ? { type: 'pw', key: a[1], d: (POWERS[a[1]] || POWERS.fireball).proj, x: a[2], y: a[3], vx: a[4], rot: a[5], f: a[6], x0: a[7], y0: a[8], life: a[9], owner: G.f[a[10]] }
     : { type: 'weapon', w: a[1], x: a[2], y: a[3], rot: a[4], f: a[5], blood: a[6] }));
-  G.fx = s.fx.map(fxIn);
+  G.fx = s.fx.map(fxIn); G.hz = s.hz || [];
   s.bl.forEach(([st, t], i) => { const b = G.bld[i]; if (!b) return; if (b.state === 'ok' && st !== 'ok' && !b.rubble) b.rubble = makeRubble(b); b.state = st; b.t = t; });
   updateWalls();
   for (const e of ev) {
@@ -3494,7 +3759,7 @@ function guestRound(m) {
   });
   updateWalls();
   G.f[0].reset(CX - 260, 1); G.f[1].reset(CX + 260, -1);
-  G.projs = []; G.fx = []; G.cine = null; G.cam.x = CX; G.cam.z = 1; G.phase = 'intro'; G.pt = 0; G.slow = 0;
+  G.projs = []; G.fx = []; G.hz = []; G.cine = null; G.cam.x = CX; G.cam.z = 1; G.phase = 'intro'; G.pt = 0; G.slow = 0;
 }
 function guestStep() {
   const r = G.overlay ? [{}, {}] : gatherHuman(0, true, false); // mis botones van al anfitrión
