@@ -16,7 +16,7 @@ Each player uses their own phone, tablet or computer.
 2. The other picks **ONLINE → JOIN GAME** and types the code.
 3. Both pick a fighter. The host chooses rematch or new fighters at the end.
 
-Online play only works from the link above (not inside the Claude app). It connects the two devices directly; a free PeerJS server is used only to match the code.
+Online play only works from the link above (not inside the Claude app). The game finds your friend through free public message servers (EMQX, HiveMQ, Mosquitto), then connects the two devices directly. If a direct connection isn't possible (different networks, mobile data), the game messages travel through the message server instead.
 
 ## Full screen
 

@@ -414,15 +414,30 @@ const G = {
 window.G = G; // para experimentar desde la consola
 /* NET: la conexión en línea. host = anfitrión (corre la pelea), me = qué jugador soy (0 o 1).
    rec = lista de efectos y sonidos que el anfitrión le manda al invitado */
-const NET = { peer: null, conn: null, host: false, me: 0, active: false, rec: [], recOn: false, rin: { h: 0, p: 0 }, rinT: 0, last: 0, code: '', timer: 0,
-  send(m) { if (this.conn && this.conn.open) { try { this.conn.send(JSON.stringify(m, (k, v) => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v))); } catch (e) { /* mensaje perdido */ } } },
+/* NET: la conexión en línea. host = anfitrión (corre la pelea), me = qué jugador soy (0 o 1).
+   mode: 'p2p' = conexión directa entre los aparatos, 'relay' = los mensajes pasan por el servidor.
+   rec = lista de efectos y sonidos que el anfitrión le manda al invitado */
+const NET = { host: false, me: 0, active: false, rec: [], recOn: false, rin: { h: 0, p: 0 }, rinT: 0, last: 0, code: '', timer: 0, timer2: 0,
+  mq: [], pc: null, dc: null, mode: '', via: -1, gid: '', seen: new Set(), fc: 0, lastH: -1, inT: 0, offer: null, waitT: 0,
+  enc(m) { return JSON.stringify(m, (k, v) => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v)); },
+  send(m) {
+    try {
+      const str = this.enc(m);
+      if (this.mode === 'p2p' && this.dc && this.dc.readyState === 'open') this.dc.send(str);
+      else if (this.mode === 'relay') { const c = this.mq[this.via]; if (c && c.connected) c.publish(this.topic(this.host ? 'g' : 'h'), str); }
+    } catch (e) { /* mensaje perdido */ }
+  },
+  topic(who) { return 'sticksfury/v2/' + this.code + '/' + who; },
   close() {
-    this.active = false; clearTimeout(this.timer);
-    const c = this.conn, p = this.peer; this.conn = this.peer = null;
-    try { if (c) c.close(); } catch (e) { /* ya cerrado */ }
-    try { if (p) p.destroy(); } catch (e) { /* ya cerrado */ }
+    this.active = false; clearTimeout(this.timer); clearTimeout(this.timer2); clearInterval(this.waitT);
+    const dc = this.dc, pc = this.pc, mq = this.mq;
+    this.dc = this.pc = null; this.mq = []; this.mode = ''; this.via = -1; this.gid = ''; this.offer = null; this.seen = new Set();
+    try { if (dc) dc.close(); } catch (e) { /* ya cerrado */ }
+    try { if (pc) pc.close(); } catch (e) { /* ya cerrado */ }
+    for (const c of mq) { try { c.end(true); } catch (e) { /* ya cerrado */ } }
   },
 };
+window.NET = NET; // para mirar desde la consola
 const other = F => (G.f[0] === F ? G.f[1] : G.f[0]);
 const shake = n => { G.shakeA = Math.max(G.shakeA, n * (calm ? .25 : 1)); };
 const announce = (text, dur, color) => { G.ann = { text, t: 0, dur, color: color || '#ffffff' }; };
@@ -2363,7 +2378,7 @@ function render() {
      y dibuja la "foto" del juego que el anfitrión le manda 60 veces por segundo.
    - Los dos aparatos se conectan directo (WebRTC) con la librería PeerJS;
      su servidor gratis solo sirve para encontrarse con el código. */
-const NET_VER = 'sf-online-1';                 // los dos deben tener la misma versión
+const NET_VER = 'sf-online-2';                 // los dos deben tener la misma versión
 const CODECH = 'ABCDEFGHJKLNPQRSTUVWXYZ23456789'; // sin letras que se confunden (I, O, M, 0, 1)
 const NBITS = ['left', 'right', 'up', 'down', 'atk', 'thr', 'pl', 'ph', 'fin'];
 const netEl = document.getElementById('net'), nmsg = document.getElementById('nmsg'), ncode = document.getElementById('ncode');
@@ -2402,76 +2417,157 @@ function netFail(text, hint = true) {
   netUI('error', text + (hint ? ' If you are playing inside the Claude app, open radamanthys0619.github.io/stick-fury instead.' : ''));
 }
 const netErr = err => ({ network: "Couldn't reach the online server.", 'server-error': "Couldn't reach the online server.", 'socket-error': "Couldn't reach the online server.", 'browser-incompatible': "This browser can't play online." }[err && err.type] || 'Something went wrong with the connection.');
-function loadPeer(cb) { // la librería PeerJS se carga solo cuando alguien elige ONLINE
-  if (window.Peer) { cb(true); return; }
-  const urls = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js'];
+/* Cómo se conectan:
+   1) Los dos se conectan a unos servidores gratis de mensajes (MQTT) y se buscan con el código.
+   2) Intentan conectarse directo (WebRTC): es lo más rápido.
+   3) Si en unos segundos no se pudo (redes distintas, datos móviles...), los mensajes del juego
+      pasan por el servidor de mensajes. Es un poquito más lento pero siempre funciona. */
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+const SIG = ['join', 'welcome', 'offer', 'answer', 'relay', 'full'];
+const rid = () => Math.random().toString(36).slice(2, 10);
+const QS = new URLSearchParams(location.search);
+const brokerList = () => (QS.get('mqtt') ? QS.get('mqtt').split(',') : BROKERS); // ?mqtt=ws://... para probar con un servidor propio
+function loadMqtt(cb) { // la librería MQTT se carga solo cuando alguien elige ONLINE
+  if (window.mqtt) { cb(true); return; }
+  const urls = ['https://cdn.jsdelivr.net/npm/mqtt@5.17.0/dist/mqtt.min.js', 'https://unpkg.com/mqtt@5.17.0/dist/mqtt.min.js'];
   let i = 0;
   const next = () => {
     if (i >= urls.length) { cb(false); return; }
     const sc = document.createElement('script'); sc.src = urls[i++];
-    sc.onload = () => (window.Peer ? cb(true) : next()); sc.onerror = next;
+    sc.onload = () => (window.mqtt ? cb(true) : next()); sc.onerror = next;
     document.head.appendChild(sc);
   };
   next();
 }
-function peerOpts() { // ?peer=localhost:9000 sirve para probar con un servidor propio
-  const q = new URLSearchParams(location.search).get('peer');
-  if (!q) return { debug: 0 };
-  const [host, port] = q.split(':');
-  return { host, port: +port || 9000, path: '/', secure: false, debug: 0, config: { iceServers: [] } };
+function mqStart(listenTo, onUp) { // conectarse a todos los servidores a la vez
+  NET.mq = brokerList().map((url, bi) => {
+    let c;
+    try { c = window.mqtt.connect(url, { clientId: 'sf_' + rid(), clean: true, connectTimeout: 8000, reconnectPeriod: 2500, keepalive: 30 }); } catch (e) { return null; }
+    c.on('connect', () => { c.subscribe(NET.topic(listenTo)); if (onUp) onUp(bi); });
+    c.on('message', (t, payload) => { let m; try { m = JSON.parse(payload.toString()); } catch (e) { return; } if (m) netIncoming(m, bi); });
+    c.on('error', () => { /* los demás servidores siguen */ });
+    return c;
+  });
+}
+const mqUp = () => NET.mq.filter(c => c && c.connected).length;
+function sig(m, only) { // mensaje para buscarse: va por todos los servidores (o solo por uno)
+  m.id = rid(); const str = JSON.stringify(m), t = NET.topic(NET.host ? 'g' : 'h');
+  NET.mq.forEach((c, bi) => { if (c && c.connected && (only === undefined || only === bi)) { try { c.publish(t, str); } catch (e) { /* nada */ } } });
+}
+function netIncoming(m, bi) { // llegó algo por un servidor de mensajes
+  if (SIG.includes(m.t)) {
+    if (m.id) { if (NET.seen.has(m.id)) return; NET.seen.add(m.id); } // el mismo mensaje llega por varios servidores
+    netSignal(m, bi);
+  } else netData(m);
+}
+function netData(m) { NET.last = performance.now(); netMsg(m); }
+function transportOpen(mode) { // ya hay por dónde hablar: saludar
+  if (NET.mode) return;
+  NET.mode = mode; clearTimeout(NET.timer2);
+  NET.send({ t: 'hello', v: NET_VER });
+}
+function wireDC(dc) {
+  NET.dc = dc;
+  dc.onopen = () => { if (NET.dc === dc) transportOpen('p2p'); };
+  dc.onmessage = e => { if (NET.dc !== dc) return; let m; try { m = JSON.parse(e.data); } catch (er) { return; } if (m) netData(m); };
+  dc.onclose = () => { if (NET.dc === dc && NET.mode === 'p2p') netLost(false); };
+}
+function gathered(pc) { // esperar a tener las direcciones de red (máximo 2.5 segundos)
+  return new Promise(res => {
+    if (pc.iceGatheringState === 'complete') { res(); return; }
+    const t = setTimeout(res, 2500);
+    pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+  });
+}
+function goRelay() { // lo directo no funcionó: usar el servidor de mensajes
+  if (NET.mode || !NET.gid) return;
+  sig({ t: 'relay', gid: NET.gid });
+  transportOpen('relay');
+}
+async function hostOffer() {
+  let pc;
+  try { pc = new RTCPeerConnection({ iceServers: ICE }); } catch (e) { goRelay(); return; }
+  NET.pc = pc;
+  try {
+    wireDC(pc.createDataChannel('game', { ordered: true }));
+    await pc.setLocalDescription(await pc.createOffer());
+    await gathered(pc);
+    if (NET.pc !== pc) return;
+    NET.offer = { type: pc.localDescription.type, sdp: pc.localDescription.sdp };
+    sig({ t: 'offer', gid: NET.gid, sdp: NET.offer });
+  } catch (e) { goRelay(); }
+}
+async function guestAnswer(offer) {
+  if (NET.pc) return;
+  let pc;
+  try { pc = new RTCPeerConnection({ iceServers: ICE }); } catch (e) { return; } // el anfitrión pasará al relevo
+  NET.pc = pc;
+  pc.ondatachannel = e => wireDC(e.channel);
+  try {
+    await pc.setRemoteDescription(offer);
+    await pc.setLocalDescription(await pc.createAnswer());
+    await gathered(pc);
+    if (NET.pc !== pc) return;
+    sig({ t: 'answer', gid: NET.gid, sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
+  } catch (e) { /* el anfitrión pasará al relevo */ }
+}
+function netSignal(m, bi) {
+  if (NET.host) {
+    if (m.t === 'join') {
+      if (NET.gid && m.gid !== NET.gid) { sig({ t: 'full', gid: m.gid }, bi); return; }
+      const first = !NET.gid;
+      NET.gid = m.gid; if (NET.via < 0) NET.via = bi;
+      sig({ t: 'welcome', gid: NET.gid, via: NET.via });
+      if (first) { netUI('connecting', 'Your friend found the game. Connecting…'); hostOffer(); NET.timer2 = setTimeout(goRelay, 9000); }
+      else if (NET.offer) sig({ t: 'offer', gid: NET.gid, sdp: NET.offer });
+    } else if (m.t === 'answer' && m.gid === NET.gid && NET.pc && !NET.pc.remoteDescription) {
+      NET.pc.setRemoteDescription(m.sdp).catch(() => goRelay());
+    }
+  } else if (m.gid === NET.gid) {
+    if (m.t === 'welcome') {
+      if (NET.via < 0) { NET.via = m.via; clearInterval(NET.waitT); clearTimeout(NET.timer); NET.timer = setTimeout(() => { if (!NET.active) netFail('Could not connect to your friend.'); }, 25000); }
+    } else if (m.t === 'offer') guestAnswer(m.sdp);
+    else if (m.t === 'relay') transportOpen('relay');
+    else if (m.t === 'full') netFail('That game already has two players.', false);
+  }
 }
 function netHost() {
   netUI('hosting'); ncode.textContent = '· · · ·';
-  loadPeer(ok => {
+  loadMqtt(ok => {
     if (!ok) { netFail("Couldn't load the online part of the game. Check the internet connection."); return; }
-    const attempt = () => {
-      const code = Array.from({ length: 4 }, () => CODECH[Math.floor(Math.random() * CODECH.length)]).join('');
-      let peer;
-      try { peer = new Peer('stickfury-' + code, peerOpts()); } catch (e) { netFail("This browser can't play online."); return; }
-      NET.peer = peer; NET.host = true; NET.me = 0;
-      peer.on('open', () => { if (NET.peer === peer) { NET.code = code; ncode.textContent = code; } });
-      peer.on('connection', conn => { if (NET.peer !== peer || NET.conn) { try { conn.close(); } catch (e) { /* sala llena */ } return; } netWire(conn); });
-      peer.on('error', err => {
-        if (NET.peer !== peer) return;
-        if (err.type === 'unavailable-id') { try { peer.destroy(); } catch (e) { /* nada */ } attempt(); } // código ocupado: probar otro
-        else if (!NET.active) netFail(netErr(err));
-      });
-    };
-    attempt();
+    NET.close(); NET.host = true; NET.me = 0;
+    NET.code = Array.from({ length: 4 }, () => CODECH[Math.floor(Math.random() * CODECH.length)]).join('');
+    mqStart('h', () => { if (netState === 'hosting') ncode.textContent = NET.code; });
+    NET.timer = setTimeout(() => { if (!mqUp() && netState === 'hosting') netFail("Couldn't reach the online servers. Check the internet connection."); }, 12000);
   });
 }
 function netJoin() {
   const code = nin.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length !== 4) { nmsg.textContent = 'The code has 4 letters or numbers.'; return; }
   netUI('connecting');
-  loadPeer(ok => {
+  loadMqtt(ok => {
     if (!ok) { netFail("Couldn't load the online part of the game. Check the internet connection."); return; }
-    let peer;
-    try { peer = new Peer(undefined, peerOpts()); } catch (e) { netFail("This browser can't play online."); return; }
-    NET.peer = peer; NET.host = false; NET.me = 1;
-    peer.on('open', () => { if (NET.peer === peer) netWire(peer.connect('stickfury-' + code, { reliable: true, serialization: 'raw' })); });
-    peer.on('error', err => {
-      if (NET.peer !== peer || NET.active) return;
-      if (err.type === 'peer-unavailable') netFail('No game with that code. Check the code and try again.', false);
-      else netFail(netErr(err));
-    });
-    clearTimeout(NET.timer);
-    NET.timer = setTimeout(() => { if (NET.peer === peer && !NET.active) netFail('Could not connect to your friend.'); }, 20000);
+    NET.close(); NET.host = false; NET.me = 1; NET.code = code; NET.gid = rid();
+    mqStart('g', () => sig({ t: 'join', gid: NET.gid }));
+    let tries = 0;
+    NET.waitT = setInterval(() => { // tocar la puerta cada segundo hasta que el anfitrión conteste
+      if (NET.via >= 0) { clearInterval(NET.waitT); return; }
+      if (++tries > 14) {
+        clearInterval(NET.waitT);
+        netFail(mqUp() ? 'No game found with that code. Check the code, and make sure your friend still has the code on screen.' : "Couldn't reach the online servers. Check the internet connection.", !mqUp());
+        return;
+      }
+      sig({ t: 'join', gid: NET.gid });
+    }, 1000);
   });
-}
-function netWire(conn) {
-  NET.conn = conn;
-  conn.on('open', () => { if (NET.conn === conn) NET.send({ t: 'hello', v: NET_VER }); });
-  conn.on('data', d => { if (NET.conn !== conn) return; NET.last = performance.now(); let m; try { m = typeof d === 'string' ? JSON.parse(d) : d; } catch (e) { return; } if (m) netMsg(m); });
-  conn.on('close', () => { if (NET.conn === conn) netLost(false); });
-  conn.on('error', () => { if (NET.conn === conn) netLost(false); });
 }
 function netMsg(m) { // llegó un mensaje del otro aparato
   switch (m.t) {
     case 'hello':
       if (m.v !== NET_VER) { netFail('You and your friend have different versions of the game. Both of you: reload the page.', false); return; }
       if (NET.active) return;
-      NET.active = true; NET.last = performance.now(); clearTimeout(NET.timer);
+      NET.active = true; NET.last = performance.now(); clearTimeout(NET.timer); clearInterval(NET.waitT); NET.rec = []; NET.lastH = -1;
       G.mode = 'online'; G.sel = [0, 1]; goSelect(); netSendSel(); toast('Connected! Pick your fighter.');
       break;
     case 'sel': { const o = 1 - NET.me; G.sel[o] = clamp(m.sel | 0, 0, CHARS.length - 1); G.ready[o] = !!m.ready; break; }
@@ -2488,9 +2584,8 @@ function netLost(bye) {
   NET.close(); G.mode = '2p'; goTitle(); toast(bye ? 'Your friend left the game' : 'Connection lost');
 }
 function netLeave() {
-  NET.send({ t: 'bye' });
-  const c = NET.conn, p = NET.peer; NET.active = false; NET.conn = NET.peer = null;
-  setTimeout(() => { try { if (c) c.close(); } catch (e) { /* nada */ } try { if (p) p.destroy(); } catch (e) { /* nada */ } }, 300);
+  NET.send({ t: 'bye' }); NET.active = false;
+  setTimeout(() => { if (!NET.active) NET.close(); }, 300); // dar tiempo a que salga el "adiós"
   G.mode = '2p'; goTitle(); toast('You left the match');
 }
 function netOvItems(again) {
@@ -2509,7 +2604,10 @@ function netSelectStep() { // cada uno elige su luchador en su aparato
   if (NET.host && G.ready[0] && G.ready[1]) { if (++G.selT > 40) startFight(); } else G.selT = 0;
 }
 function netFightStep() {
-  if (NET.host) { NET.rec = []; NET.recOn = true; updateMatch(); NET.recOn = false; NET.send({ t: 's', s: snap(), e: NET.rec }); }
+  if (NET.host) {
+    NET.recOn = true; updateMatch(); NET.recOn = false;
+    if (NET.mode !== 'relay' || ++NET.fc % 2 === 0) { NET.send({ t: 's', s: snap(), e: NET.rec }); NET.rec = []; }
+  }
   else guestStep();
   if (G.overlay) overlayStep();
   else if (G.mIn.pause) { G.overlay = 'leave'; G.ovIdx = 0; Sfx.ui('select'); }
@@ -2577,7 +2675,8 @@ function guestRound(m) {
 }
 function guestStep() {
   const r = G.overlay ? [{}, {}] : gatherHuman(0, true, false); // mis botones van al anfitrión
-  NET.send({ t: 'in', h: toBits(r[0]), p: toBits(r[1]) });
+  const h = toBits(r[0]), p = toBits(r[1]);
+  if (h !== NET.lastH || p || ++NET.inT >= 10) { NET.send({ t: 'in', h, p }); NET.lastH = h; NET.inT = 0; }
   if (G.phase === 'end' && G.pt >= 90 && !G.overlay) { G.overlay = 'result'; G.ovIdx = 0; }
   updateParts();
   for (const F of G.f) if (F.state !== 'dead' || F.rag) F.scarfStep();
