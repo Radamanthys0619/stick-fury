@@ -1,4 +1,6 @@
-# Stick Fury
+# Sticks Fury
+
+*by Daniel Polanco*
 
 A stickman fighting game that runs in the browser: 8 fighters (viking, pirate, samurai, ninja, wizard, knight, cowboy, robot), each with a light power, a heavy power and a finisher, plus weapons and buildings that explode.
 

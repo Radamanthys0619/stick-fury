@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Stick Fury">
+<meta name="apple-mobile-web-app-title" content="Sticks Fury">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <meta name="theme-color" content="#07050f">
-<title>Stick Fury</title>
-<meta name="claude:search" content="Stick Fury is a browser stickman fighting game for two players on one keyboard, gamepads or a tablet, against the computer, or online from two devices with a room code. Eight fighters (viking, pirate, samurai, ninja, wizard, knight, cowboy, robot) punch, kick, grab weapons and use light and heavy powers and a cinematic finisher. Launching an enemy into a building makes it explode. Fights happen on a city street under a red moon, like classic Flash stickman and arcade versus games.">
+<title>Sticks Fury</title>
+<meta name="claude:search" content="Sticks Fury, by Daniel Polanco, is a browser stickman fighting game for two players on one keyboard, gamepads or a tablet, against the computer, or online from two devices with a room code. Eight fighters (viking, pirate, samurai, ninja, wizard, knight, cowboy, robot) punch, kick, grab weapons and use light and heavy powers and a cinematic finisher. Launching an enemy into a building makes it explode. Fights happen on a city street under a red moon, like classic Flash stickman and arcade versus games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bangers&display=swap" rel="stylesheet">
@@ -60,7 +60,7 @@ html,body{height:100%;margin:0;background:#07050f;color:#fff;overflow:hidden;tou
 </head>
 <body>
 <div id="wrap">
-  <canvas id="game" tabindex="0" aria-label="Stick Fury fighting game"></canvas>
+  <canvas id="game" tabindex="0" aria-label="Sticks Fury fighting game by Daniel Polanco"></canvas>
   <div id="touch" hidden></div>
   <div id="rotate">Turn your screen sideways for a bigger fight</div>
   <div id="net" hidden>
@@ -79,7 +79,7 @@ html,body{height:100%;margin:0;background:#07050f;color:#fff;overflow:hidden;tou
 {
 'use strict';
 /* =================================================================
-   STICK FURY — juego de peleas de muñecos de palitos (stickmen)
+   STICKS FURY, por Daniel Polanco — juego de peleas de muñecos de palitos (stickmen)
    Todo vive en este archivo: dibujo, física, sonido, armas, sangre,
    poderes, menús y la inteligencia artificial del CPU.
    Consejo: abre la consola del navegador y prueba  G.f[1].hp = 5
@@ -2210,9 +2210,15 @@ function drawTitle() {
   ctx.fillStyle = g; ctx.fillRect(0, 0, 660, H);
   ctx.save(); ctx.translate(78, 172); ctx.rotate(-.04); ctx.textAlign = 'left';
   ctx.font = '132px ' + FONT; ctx.lineJoin = 'round'; ctx.lineWidth = 18; ctx.strokeStyle = '#12081e';
-  ctx.strokeText('STICK', 0, 0); ctx.strokeText('FURY', 26, 112);
+  ctx.strokeText('STICKS', 0, 0); ctx.strokeText('FURY', 26, 112);
   const lg = ctx.createLinearGradient(0, -100, 0, 120); lg.addColorStop(0, '#ffe066'); lg.addColorStop(.5, '#ff5a2e'); lg.addColorStop(1, '#d4102a');
-  ctx.fillStyle = lg; ctx.fillText('STICK', 0, 0); ctx.fillText('FURY', 26, 112);
+  ctx.fillStyle = lg; ctx.fillText('STICKS', 0, 0); ctx.fillText('FURY', 26, 112);
+  // firma del creador, en letras más pequeñas al lado de FURY
+  const bx = 26 + ctx.measureText('FURY').width + 22;
+  ctx.font = '24px ' + FONT; ctx.lineWidth = 6; ctx.strokeText('BY', bx, 52); ctx.fillStyle = '#ffd23f'; ctx.fillText('BY', bx, 52);
+  ctx.font = '38px ' + FONT; ctx.lineWidth = 7; ctx.strokeText('DANIEL POLANCO', bx, 92);
+  ctx.fillStyle = '#ffffff'; ctx.fillText('DANIEL POLANCO', bx, 92);
+  ctx.fillStyle = '#e8384f'; ctx.fillRect(bx, 101, ctx.measureText('DANIEL POLANCO').width, 4);
   ctx.restore();
   MENU().forEach((it, i) => {
     const y = 330 + i * 42, sel = i === G.menu;
