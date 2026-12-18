@@ -12,6 +12,20 @@ Four arenas: **Blood Moon City**, **Old Japan**, **Wild West** and **Future City
 - Wild West: a steam train charges down the street. Jump over it!
 - Future City: a drone locks a laser on someone and fires
 
+## Arcade mode
+
+Pick **ARCADE**, choose a fighter, and keep that fighter for 5 stages in a row:
+
+1. A random rival on Easy
+2. A tougher rival on Normal
+3. A strong rival (between Normal and Hard)
+4. **Your own SHADOW**: the same fighter and moves, all black with glowing red eyes, faster, on Hard
+5. **FINAL BOSS: DANNY, THE FROST KING**, in his own arena, The Frozen Throne. He has 1.5x health and you need 3 round wins.
+
+Each stage is in a different arena, and the rival hits a little harder every stage. You score points for every round you win, plus bonuses for the health you have left and for winning fast. If you lose, you get a 10-second CONTINUE? (3 per run). Beat Danny to become ARCADE CHAMPION. Your best score is saved.
+
+Danny changes element every 12 seconds and every time he loses a quarter of his health: Frost, Fire, Lightning and Earth, each with its own special attacks, and every big attack is warned on the floor first. He's open for a moment after his big attacks. At half health he becomes DANNY ASCENDED, with wings, a halo and a gold arena, and gets his finisher, Sacred Judgment.
+
 **Play it:** https://radamanthys0619.github.io/stick-fury/
 
 Works on phones and tablets (turn the screen sideways), on a keyboard for two players, and with Xbox controllers.
