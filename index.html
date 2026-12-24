@@ -2009,9 +2009,8 @@ function readMenus() {
    - cada ataque fuerte avisa antes (sombra, círculo, grieta o brillo) y después del Heavy o del Special queda 1 segundo indefenso
    - a la mitad de su vida se transforma en DANNY ASCENDED (fase 2): más rápido, encadena elementos y tiene su finisher */
 const BOSS_CH = CHARS.length; // número especial: el jefe Danny (se desbloquea como jugable al vencerlo en Arcade)
-let dannyUnlocked = false;
-try { dannyUnlocked = localStorage.getItem('sticksfury-danny') === '1'; } catch (e) { /* sin memoria */ }
-const selCount = () => dannyUnlocked && G.mode !== 'online' ? CHARS.length + 1 : CHARS.length; // luchadores elegibles (con Danny si está desbloqueado)
+let dannyUnlocked = true; // Danny se puede elegir desde el principio (antes había que vencerlo en el Arcade)
+const selCount = () => dannyUnlocked ? CHARS.length + 1 : CHARS.length; // luchadores elegibles: los 8 y Danny (también en ONLINE)
 const charOf = ch => ch === BOSS_CH ? DANNY : CHARS[ch];
 const dispColor = ch => ch === BOSS_CH ? '#7fe3ff' : CHARS[ch].color;
 let PFB = null; const pfFor = ch => ch === BOSS_CH ? (PFB || (PFB = new Fighter(0, BOSS_CH, false))) : PF[ch]; // muestra de Danny para la selección
@@ -4825,7 +4824,7 @@ function render() {
      y dibuja la "foto" del juego que el anfitrión le manda 60 veces por segundo.
    - Los dos aparatos se conectan directo (WebRTC) con la librería PeerJS;
      su servidor gratis solo sirve para encontrarse con el código. */
-const NET_VER = 'sf-online-4';                 // los dos deben tener la misma versión
+const NET_VER = 'sf-stick-5'; // distinto de la Pixel Edition, para que no se mezclen                 // los dos deben tener la misma versión
 const CODECH = 'ABCDEFGHJKLNPQRSTUVWXYZ23456789'; // sin letras que se confunden (I, O, M, 0, 1)
 const NBITS = ['left', 'right', 'up', 'down', 'atk', 'thr', 'pl', 'ph', 'fin'];
 const netEl = document.getElementById('net'), nmsg = document.getElementById('nmsg'), ncode = document.getElementById('ncode');
@@ -5017,7 +5016,7 @@ function netMsg(m) { // llegó un mensaje del otro aparato
       NET.active = true; NET.last = performance.now(); clearTimeout(NET.timer); clearInterval(NET.waitT); NET.rec = []; NET.lastH = -1;
       G.mode = 'online'; G.sel = [0, 1]; goSelect(); netSendSel(); toast('Connected! Pick your fighter.');
       break;
-    case 'sel': { const o = 1 - NET.me; G.sel[o] = clamp(m.sel | 0, 0, CHARS.length - 1); G.ready[o] = !!m.ready; break; }
+    case 'sel': { const o = 1 - NET.me; G.sel[o] = clamp(m.sel | 0, 0, BOSS_CH); G.ready[o] = !!m.ready; break; }
     case 'in': if (NET.host) { NET.rin.h = m.h | 0; NET.rin.p |= m.p | 0; NET.rinT = performance.now(); } break;
     case 'start': if (!NET.host) guestStart(m.chars, m.stage); break;
     case 'stg': // el anfitrión está escogiendo el escenario
@@ -5048,8 +5047,9 @@ function netOvItems(again) {
 function netSelectStep() { // cada uno elige su luchador en su aparato
   const me = NET.me, h = G.mIn, before = G.sel[me] + ':' + G.ready[me];
   if (!G.ready[me]) {
-    if (h.left) { G.sel[me] = (G.sel[me] + CHARS.length - 1) % CHARS.length; Sfx.ui('select'); }
-    if (h.right) { G.sel[me] = (G.sel[me] + 1) % CHARS.length; Sfx.ui('select'); }
+    const N = selCount(); // 8 luchadores + Danny
+    if (h.left) { G.sel[me] = (G.sel[me] + N - 1) % N; Sfx.ui('select'); }
+    if (h.right) { G.sel[me] = (G.sel[me] + 1) % N; Sfx.ui('select'); }
     if (h.ok) { G.ready[me] = true; Sfx.ui('confirm'); }
     else if (h.pause) { netLeave(); return; }
   } else if (h.back) G.ready[me] = false;
@@ -5072,13 +5072,27 @@ function snap() {
   return {
     f: G.f.map(F => ({ x: F.x, y: F.y, f: F.f, st: F.state, t: F.st, p: PK.map(k => F.pose[k]), hp: F.hp, ht: F.hpTrail, e: F.energy, cd: F.cd, cf: F.cdFlash, w: F.weapon, wb: F.wBlood,
       r: F.rot, fl: F.flash, iv: F.inv, sh: F.shock, cb: F.combo, ct: F.comboT, ca: F.call, cl: F.callT, tr: F.trail, wn: F.wins, sm: F.smashed, og: F.onGround,
-      rg: F.rag ? RAG_KEYS.map(k => [F.rag.p[k].x, F.rag.p[k].y]) : null })),
+      rg: F.rag ? RAG_KEYS.map(k => [F.rag.p[k].x, F.rag.p[k].y]) : null,
+      ...(F.boss ? { bo: bossNet(F), ba: F.bact ? [F.bact.k, F.bact.t, F.bact.wind, F.bact.dx] : null } : {}) })), // Danny: elemento, fase y ataque
     ph: G.phase, pt: G.pt, rd: G.round, tm: G.timer, an: G.ann, sa: G.shakeA, fa: G.flashA, sl: G.slow > 0 ? 1 : 0,
     kw: G.koWinner ? G.koWinner.pi : -1, kl: G.koLoser ? G.koLoser.pi : -1, ci: G.cine ? [G.cine.F.pi, G.cine.t, G.cine.dur] : null,
     it: G.items.map(i => [i.w, i.x, i.y, i.blood]),
     pr: G.projs.map(p => (p.type === 'pw' ? [1, p.key, p.x, p.y, p.vx, p.rot, p.f, p.x0, p.y0, p.life, p.owner.pi] : [0, p.w, p.x, p.y, p.rot, p.f, p.blood])),
     fx: G.fx.map(fxOut), bl: G.bld.map(b => [b.state, b.t]), hz: G.hz,
+    bf: G.bfx.length ? G.bfx.map(fxOut) : undefined, // efectos de Danny en el piso (picos, rocas, pilares...)
   };
+}
+function bossNet(F) { const b = F.boss; return [b.el, b.p2 ? 1 : 0, b.elT, F.hide ? 1 : 0, b.word ? b.word.t : -1]; } // lo que el invitado necesita de Danny
+function bossFromNet(F, [el, p2, elT, hide, wt]) { // el invitado copia a Danny: elemento, forma ascendida, teletransporte
+  if (!p2 && F.boss.p2) bossReset(F); // nueva ronda: vuelve a la fase 1
+  const b = F.boss, E = ELEMS[el] || ELEMS[0];
+  if (p2 && !b.p2) { // se transformó en DANNY ASCENDED
+    b.p2 = true; b.el = -1; F.color = '#fffaf0'; F.dark = '#e6d9b8'; F.hud = '#ffd86b'; F.eye = '#ffcf4a'; F.dname = 'DANNY ASCENDED';
+    if (F.tails) for (const tl of F.tails) { const e = tl[tl.length - 1]; for (let i = 0; i < 4; i++) tl.push({ x: e.x, y: e.y, px: e.x, py: e.y }); }
+  }
+  if (el !== b.el) { b.el = el; F.auraC = b.p2 ? E.aura2 : E.aura; F.glow = F.accent = b.p2 ? '#ffd86b' : E.aura; }
+  b.elT = elT; F.hide = !!hide;
+  b.word = wt >= 0 ? { text: E.word, c: F.auraC, t: wt } : null;
 }
 function applySnap(s, ev) { // el invitado copia la foto y repite los efectos
   s.f.forEach((d, i) => {
@@ -5090,7 +5104,9 @@ function applySnap(s, ev) { // el invitado copia la foto y repite los efectos
       if (!F.rag) F.rag = { p: {}, hr: BODY.head * F.sc, t: 0 };
       RAG_KEYS.forEach((k, j) => { F.rag.p[k] = { x: d.rg[j][0], y: d.rg[j][1], px: d.rg[j][0], py: d.rg[j][1] }; });
     } else F.rag = null;
+    if (F.boss) { if (d.bo) bossFromNet(F, d.bo); F.bact = d.ba ? { k: d.ba[0], t: d.ba[1], wind: d.ba[2], dx: d.ba[3] ?? undefined, hit: false } : null; }
   });
+  G.bfx = (s.bf || []).map(fxIn);
   Object.assign(G, { phase: s.ph, pt: s.pt, round: s.rd, timer: s.tm, ann: s.an, shakeA: s.sa, flashA: s.fa, slow: s.sl ? 2 : 0 });
   G.koWinner = s.kw >= 0 ? G.f[s.kw] : null; G.koLoser = s.kl >= 0 ? G.f[s.kl] : null;
   G.cine = s.ci ? { F: G.f[s.ci[0]], t: s.ci[1], dur: s.ci[2] } : null;
@@ -5110,10 +5126,10 @@ function applySnap(s, ev) { // el invitado copia la foto y repite los efectos
 }
 function guestStart(chars, stage) {
   G.stage = clamp(stage | 0, 0, STAGES.length - 1);
-  const [c1, c2] = chars.map(c => clamp(c | 0, 0, CHARS.length - 1));
+  const [c1, c2] = chars.map(c => clamp(c | 0, 0, BOSS_CH));
   G.scene = 'fight'; G.overlay = null; G.demo = false; G.chars = [c1, c2];
   G.f = [new Fighter(0, c1, false), new Fighter(1, c2, c1 === c2)];
-  G.round = 1; G.parts = []; G.projs = []; G.fx = []; G.items = []; G.bld = []; G.ann = null; G.cine = null; G.koWinner = G.koLoser = null; clearStains();
+  G.round = 1; G.parts = []; G.projs = []; G.fx = []; G.bfx = []; G.items = []; G.bld = []; G.ann = null; G.cine = null; G.koWinner = G.koLoser = null; clearStains();
   G.phase = 'intro'; G.pt = 0; G.slow = 0; G.hitstop = 0;
   netEl.hidden = true; syncTouch();
 }
